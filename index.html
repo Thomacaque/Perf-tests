@@ -200,6 +200,9 @@
                 </select>
             </div>
         </div>
+        <div class="input-group" id="jLegWrap" style="display:none"><label>Appui du drop jump</label>
+            <select id="jLeg"><option value="0">Deux jambes</option><option value="1">Jambe droite</option><option value="2">Jambe gauche</option></select>
+        </div>
         <p class="note" id="jNote"></p>
         <div class="row3" id="jTrials">
             <div class="trial"><label id="jl1">Essai 1</label><input type="text" inputmode="decimal" id="j1a" aria-label="Essai 1"><input type="text" inputmode="decimal" id="j1b" placeholder="contact ms" aria-label="Contact essai 1"></div>
@@ -322,6 +325,14 @@
             <input type="file" id="hRestoreFile" accept=".json,application/json" style="display:none">
             <span class="saved" id="hMsg"></span>
         </div>
+        <h3>Copier vers mon tableau Excel</h3>
+        <div class="row2">
+            <div class="input-group"><label>Date de la séance</label><input type="date" id="xDate"></div>
+            <div class="input-group"><label>&nbsp;</label><button class="btn" id="xCopy" style="width:100%">Copier la colonne</button></div>
+        </div>
+        <div class="result" id="xPrev" style="white-space:pre-line">-</div>
+        <div class="warn" id="xMsg"></div>
+        <p class="note">Colle dans ton Excel avec <b>Collage spécial › Blancs non compris</b>, sur la case de la ligne 1 de la première colonne vide (ligne « Test »). Les formules de ratios ne sont pas écrasées. Seuls SJ, CMJ et drop jump (RSI, contact, hauteur, droit, gauche) sont remplis, pris dans les résultats enregistrés ce jour-là.</p>
         <p class="note" style="margin-top:6px">Le CSV s'ouvre dans Excel. La sauvegarde (fichier) contient athlètes et résultats : garde-la pour changer de téléphone ou si les données du navigateur sont effacées.</p>
     </div>
 </div>
@@ -580,6 +591,7 @@ const JTESTS = {
 function jumpUI() {
     const t = document.getElementById('jTest').value, dj = t === 'rsi', bj = t === 'bj', mode = document.getElementById('jMode').value;
     document.getElementById('jModeWrap').style.display = bj ? 'none' : '';
+    document.getElementById('jLegWrap').style.display = dj ? '' : 'none';
     for (let i = 1; i <= 3; i++) {
         document.getElementById('j' + i + 'a').placeholder = bj ? 'distance cm' : (mode === 'h' ? 'hauteur cm' : 'vol ms');
         document.getElementById('j' + i + 'b').style.display = dj ? '' : 'none';
@@ -618,7 +630,7 @@ function calculJumps() {
             setText('jT1v', fmt(s.best, 2)); setText('jT2v', fmt(s.mean, 2)); setText('jT3v', fmt(sum(trials.map(x => x.b)) / trials.length, 0));
             setText('jD1', 'Meilleur essai : contact ' + fmt(trials[bi].b, 0) + ' ms, hauteur ' + fmt(hs[bi], 1) + ' cm');
             setText('jD2', 'Variabilité du RSI (CV) : ' + (isFinite(s.cv) ? fmt(s.cv, 1) + ' %' : '-'));
-            setLast('jump', 'rsi', { RSI: s.best, RSImoy: s.mean, Contact: trials[bi].b, H: hs[bi] });
+            setLast('jump', 'rsi', { RSI: s.best, RSImoy: s.mean, Contact: trials[bi].b, H: hs[bi], Leg: parseInt(document.getElementById('jLeg').value, 10) || 0 });
             if (trials.some(x => x.b > 400)) w.push('Contact > 400 ms : ce n\'est plus un drop jump réactif.');
             if (trials.some(x => x.b < 80)) w.push('Contact très court : vérifie l\'unité (ms).');
         } else {
@@ -693,7 +705,7 @@ const TESTS = {
     rsa:  { label: 'Sprints répétés', m: { Sdec: ['Sdec (%)', 2], Total: ['Total (s)', 2], Meilleur: ['Meilleur (s)', 2], Pmax: ['P max (W)', 0], Pmoy: ['P moy (W)', 0], FI: ['Fatigue (W/s)', 2] } },
     cmj:  { label: 'CMJ', m: { H: ['Hauteur max (cm)', 1], Hmoy: ['Moyenne (cm)', 1], CV: ['CV (%)', 1], Ppic: ['P pic (W)', 0], V: ['Vitesse (m/s)', 2] } },
     sj:   { label: 'Squat jump', m: { H: ['Hauteur max (cm)', 1], Hmoy: ['Moyenne (cm)', 1], CV: ['CV (%)', 1], Ppic: ['P pic (W)', 0], V: ['Vitesse (m/s)', 2] } },
-    rsi:  { label: 'Drop jump (RSI)', m: { RSI: ['RSI max (m/s)', 2], RSImoy: ['RSI moyen (m/s)', 2], Contact: ['Contact (ms)', 0], H: ['Hauteur (cm)', 1] } },
+    rsi:  { label: 'Drop jump (RSI)', m: { RSI: ['RSI max (m/s)', 2], RSImoy: ['RSI moyen (m/s)', 2], Contact: ['Contact (ms)', 0], H: ['Hauteur (cm)', 1], Leg: ['Appui (0 = 2 jambes, 1 = D, 2 = G)', 0] } },
     bj:   { label: 'Saut en longueur sans élan', m: { Dist: ['Distance max (cm)', 0], Moy: ['Moyenne (cm)', 0], Ratio: ['Dist./taille', 2] } },
     rm:   { label: '1RM estimé', m: { Moy: ['1RM moy. (kg)', 1], Epley: ['Epley (kg)', 1], Brzycki: ['Brzycki (kg)', 1] } },
     asym: { label: 'Asymétrie G/D', m: { Asym: ['Asymétrie (%)', 1], LSI: ['LSI (%)', 1] } },
@@ -778,6 +790,54 @@ function exportCsv() {
     downloadBlob(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'tests_performance.csv');
 }
 
+/* ---------- Passerelle vers le tableau Excel de suivi (feuille « Suivi », lignes 1 à 18) ---------- */
+function localDay(ts) { const d = new Date(ts), z = n => (n < 10 ? '0' : '') + n; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+function xlColumn(day, ath) {
+    const hist = lsGet('perf_history', []).filter(e => e.athlete === ath && localDay(e.ts) === day);
+    const best = (arr, k) => { let b = null; arr.forEach(e => { const x = e.v[k]; if (x != null && isFinite(x) && (b == null || x > b.x)) b = { x: x, e: e }; }); return b; };
+    const of = t => hist.filter(e => e.test === t);
+    const rsi = of('rsi'), leg = l => rsi.filter(e => (e.v.Leg || 0) === l);
+    const sj = best(of('sj'), 'H'), cmj = best(of('cmj'), 'H');
+    const r2 = best(leg(0), 'RSI'), rd = best(leg(1), 'RSI'), rg = best(leg(2), 'RSI');
+    const c = (x, d) => (x == null ? '' : (Math.round(x * Math.pow(10, d)) / Math.pow(10, d)).toString().replace('.', ','));
+    const rows = new Array(18).fill('');
+    const [y, m, d] = day.split('-'); rows[0] = d + '/' + m + '/' + y;
+    rows[9] = sj ? c(sj.x, 1) : '';
+    rows[10] = cmj ? c(cmj.x, 1) : '';
+    rows[13] = r2 ? c(r2.x, 2) : '';
+    rows[14] = r2 && r2.e.v.Contact != null ? c(r2.e.v.Contact / 1000, 3) : '';
+    rows[15] = r2 && r2.e.v.H != null ? c(r2.e.v.H, 1) : '';
+    rows[16] = rd ? c(rd.x, 2) : '';
+    rows[17] = rg ? c(rg.x, 2) : '';
+    const names = ['Date', 'Phase (contexte)', '', '', '', '', '', '', '', 'Squat jump (cm)', 'CMJ (cm)', '(ratio : formule Excel)', '', 'RSI', 'Temps de contact (s)', 'Hauteur (cm)', 'RSI droit', 'RSI gauche'];
+    const prev = names.map((n, i) => ({ n: n, v: rows[i] })).filter(o => o.n && o.v !== '' ).map(o => o.n + ' : ' + o.v).join('\n');
+    return { text: rows.join('\n'), preview: prev, count: rows.slice(1).filter(x => x !== '').length };
+}
+function xlRefresh() {
+    const day = document.getElementById('xDate').value, ath = document.getElementById('hAth').value;
+    if (!day) { setText('xPrev', '-'); return null; }
+    const r = xlColumn(day, ath);
+    setText('xPrev', r.count ? r.preview : 'Aucun saut enregistré ce jour-là pour ' + ath + '. Enregistre d\'abord tes résultats dans l\'onglet Sauts.');
+    return r;
+}
+function xlCopy() {
+    const r = xlRefresh();
+    if (!r || !r.count) { flash('xMsg', 'Rien à copier'); return; }
+    const done = () => flash('xMsg', 'Copié ✓ : colle dans Excel (Collage spécial › Blancs non compris)');
+    const fallback = () => {
+        const ta = document.createElement('textarea'); ta.value = r.text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+        ta.remove(); if (ok) done(); else flash('xMsg', 'Copie impossible : recopie le texte affiché à la main');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(r.text).then(done, fallback); else fallback();
+}
+function xlInitDate() {
+    const el = document.getElementById('xDate'), ath = document.getElementById('hAth').value;
+    const days = lsGet('perf_history', []).filter(e => e.athlete === ath && (e.test === 'cmj' || e.test === 'sj' || e.test === 'rsi')).map(e => localDay(e.ts)).sort();
+    el.value = days.length ? days[days.length - 1] : localDay(new Date().toISOString());
+    xlRefresh();
+}
 function exportBackup() {
     const data = { app: 'perf-tests', version: 1, date: new Date().toISOString(), athletes: lsGet('perf_athletes', {}), history: lsGet('perf_history', []) };
     downloadBlob(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'sauvegarde_perf_tests.json');
@@ -1010,7 +1070,7 @@ function switchTab(tabId) {
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
     document.getElementById(tabId).classList.add('active');
-    if (tabId === 'histo') renderHistory(true);
+    if (tabId === 'histo') { renderHistory(true); xlInitDate(); }
     if (tabId !== 'video' && VID.url && !vidEl().paused) vidPlayToggle();
 }
 
@@ -1106,6 +1166,9 @@ if (typeof document !== 'undefined' && document.getElementById('sprint')) {
         vidRenderMarks(); videoCompute();
     });
     document.getElementById('vidUse').addEventListener('click', useVideoResult);
+    document.getElementById('xDate').addEventListener('change', xlRefresh);
+    document.getElementById('xCopy').addEventListener('click', xlCopy);
+    document.getElementById('hAth').addEventListener('change', xlRefresh);
     /* zoom */
     const zw = document.getElementById('vwrap');
     document.getElementById('zSlider').addEventListener('input', ev => { const c = zCenter(); zSet(parseFloat(ev.target.value), c[0], c[1]); });
