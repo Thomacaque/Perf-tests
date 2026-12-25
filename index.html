@@ -226,7 +226,7 @@
 
     <!-- VIDÉO -->
     <div id="video" class="section">
-        <p class="note">La vidéo reste sur ton appareil. Filme de côté, caméra fixe, de préférence en ralenti. Réglages préremplis pour un ralenti iPhone à 120 img/s lu à 30 img/s : modifie-les si besoin.</p>
+        <p class="note">La vidéo reste sur ton appareil. Filme de côté, caméra fixe, de préférence en ralenti. Réglages préremplis pour un ralenti iPhone à 240 img/s lu à 30 img/s : modifie-les si besoin.</p>
         <div class="row2">
             <div class="input-group"><label>Quoi mesurer ?</label>
                 <select id="vidMode">
@@ -235,7 +235,7 @@
                     <option value="sprint">Sprint : temps de passage</option>
                 </select>
             </div>
-            <div class="input-group"><label>Images/s filmées</label><input type="text" inputmode="decimal" id="vidCapFps" value="120"></div>
+            <div class="input-group"><label>Images/s filmées</label><input type="text" inputmode="decimal" id="vidCapFps" value="240"></div>
         </div>
         <label class="chk"><input type="checkbox" id="vidSlow" checked>Ralenti lu à une autre vitesse (ex. iPhone)</label>
         <div class="input-group" id="vidFileWrap"><label>Images/s du fichier (vitesse de lecture)</label><input type="text" inputmode="decimal" id="vidFileFps" value="30"></div>
@@ -840,8 +840,23 @@ function vidSeek(f) {
     const fps = fileFps();
     if (!VID.url || !isFinite(fps) || VID.n < 1) return;
     VID.frame = Math.max(0, Math.min(VID.n - 1, Math.round(f)));
-    vidEl().currentTime = (VID.frame + 0.5) / fps; // milieu de l'image
+    vidGo((VID.frame + 0.5) / fps); // milieu de l'image
     vidUpdateInfo();
+}
+/* Un seul déplacement à la fois : sur iPhone/Safari, un nouveau currentTime demandé
+   pendant qu'un déplacement est en cours est souvent ignoré (image « bloquée »).
+   On garde donc la dernière cible et on l'applique dès que le déplacement précédent est fini. */
+let vidPending = null;
+function vidGo(t) {
+    const v = vidEl();
+    if (v.seeking) { vidPending = t; return; }
+    vidPending = null;
+    if (Math.abs(v.currentTime - t) < 1e-6) v.currentTime = t + 1e-4;
+    v.currentTime = t;
+}
+function vidSeeked() {
+    const v = vidEl();
+    if (vidPending != null) { const t = vidPending; vidPending = null; v.currentTime = t; }
 }
 function vidRecount() {
     const v = vidEl(), fps = fileFps();
@@ -1068,6 +1083,7 @@ if (typeof document !== 'undefined' && document.getElementById('sprint')) {
         vidRenderMarks(); videoCompute();
     });
     vidEl().addEventListener('loadedmetadata', vidRecount);
+    vidEl().addEventListener('seeked', vidSeeked);
     document.getElementById('vidMode').addEventListener('change', vidModeChanged);
     document.getElementById('vidSlow').addEventListener('change', () => {
         document.getElementById('vidFileWrap').style.display = document.getElementById('vidSlow').checked ? '' : 'none';
