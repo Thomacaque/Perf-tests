@@ -155,6 +155,7 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
 .frow input { text-align: right; min-height: 40px; padding: 6px 8px; font-size: 16px; }
 .frow .u { color: var(--mute); font-size: 0.78rem; }
 .frow .nm small { display: block; color: var(--mute); font-size: 0.72rem; }
+.phrow { display: grid; grid-template-columns: 150px 1fr 40px; gap: 8px; align-items: center; margin-bottom: 8px; }
 .savebar { position: sticky; bottom: calc(var(--nav-h) + 8px + env(safe-area-inset-bottom)); background: var(--bg); padding: 10px 0 4px; z-index: 5; }
 
 /* ---- vidéo ---- */
@@ -402,6 +403,13 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
             <p class="note" style="margin-top:8px">Fusionner garde ce que tu as déjà saisi dans l'appli ; en cas de doublon (même date, même test), la valeur de l'Excel l'emporte.</p>
         </div>
         <div class="warn" id="impMsg"></div>
+    </div>
+
+    <div class="card">
+        <h2>Phases</h2>
+        <p class="note">Une phase commence à sa date et dure jusqu'à la suivante. Elles servent à comparer des périodes sur le tableau de bord (ex. « Préparation », « Blessure », « Retour »).</p>
+        <div id="phList"></div>
+        <div class="btnrow"><button class="btn sec" id="phAdd">+ Ajouter une phase</button></div>
     </div>
 
     <div class="card">
@@ -902,11 +910,36 @@ function cellAt(k, date) {
     if (r.der) return r.der(kk => kk === 'Poids de corps' ? weightAt(date) : rawCell(kk, date));
     return rawCell(k, date);
 }
-function series(k) {
+/* ---- périodes et phases ---- */
+let PERIOD = { m: 'all' };
+function isoLocal(d) { const z = n => (n < 10 ? '0' : '') + n; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+function addDays(s, n) { const x = dObj(s); x.setDate(x.getDate() + n); return isoLocal(x); }
+function phaseSegs() {
+    const ds = Object.keys(S.phase).filter(d => S.phase[d]).sort(), all = allDates();
+    if (!all.length) return [];
+    const segs = [];
+    if (ds.length && all[0] < ds[0]) segs.push({ label: 'Avant « ' + S.phase[ds[0]] + ' »', from: all[0], to: addDays(ds[0], -1) });
+    ds.forEach((d, i) => segs.push({ label: S.phase[d], from: d, to: i < ds.length - 1 ? addDays(ds[i + 1], -1) : (all[all.length - 1] > d ? all[all.length - 1] : d) }));
+    return segs;
+}
+function range() {
+    const all = allDates(); if (!all.length || PERIOD.m === 'all') return null;
+    if (PERIOD.m === 'phase') { const g = phaseSegs()[PERIOD.i]; return g ? { from: g.from, to: g.to } : null; }
+    if (PERIOD.m === 'days') return { from: addDays(all[all.length - 1], -PERIOD.n), to: all[all.length - 1] };
+    if (PERIOD.m === 'custom') return { from: PERIOD.from || all[0], to: PERIOD.to || all[all.length - 1] };
+    return null;
+}
+function inR(d) { const r = range(); return !r || (d >= r.from && d <= r.to); }
+function rangeLabel() {
+    const r = range(); if (!r) return 'Toute la période';
+    if (PERIOD.m === 'phase') { const g = phaseSegs()[PERIOD.i]; return g.label + ' · ' + fDate(r.from) + ' → ' + fDate(r.to); }
+    return fDate(r.from, true) + ' → ' + fDate(r.to, true);
+}
+function series(k, whole) {
     const ds = new Set();
     const r = rowOf(k);
     if (r && r.der) allDates().forEach(d => ds.add(d)); else Object.keys(S.v[k] || {}).forEach(d => ds.add(d));
-    return Array.from(ds).sort().map(d => ({ date: d, v: cellAt(k, d) })).filter(p => p.v != null && isFinite(p.v));
+    return Array.from(ds).sort().filter(d => whole || inR(d)).map(d => ({ date: d, v: cellAt(k, d) })).filter(p => p.v != null && isFinite(p.v));
 }
 function stats(k) {
     const r = rowOf(k), s = series(k);
@@ -914,7 +947,7 @@ function stats(k) {
     const vals = s.map(p => p.v), last = s[s.length - 1], prev = s.length > 1 ? s[s.length - 2] : null, first = s[0];
     let best = r.b === 'min' ? Math.min(...vals) : Math.max(...vals);
     const rec = S.rec && S.rec[k];
-    if (rec != null && isFinite(rec) && !r.der) best = r.b === 'min' ? Math.min(best, rec) : Math.max(best, rec);
+    if (rec != null && isFinite(rec) && !r.der && !range()) best = r.b === 'min' ? Math.min(best, rec) : Math.max(best, rec);
     return { s: s, last: last, prev: prev, first: first, best: best, n: s.length,
              pct: s.length > 1 && first.v !== 0 ? (last.v - first.v) / Math.abs(first.v) * 100 : null,
              dlast: prev ? last.v - prev.v : null };
@@ -968,7 +1001,7 @@ function round(x, d) { const p = Math.pow(10, d); return Math.round(x * p) / p; 
 function athMass() {
     const m = val('pMasse');
     if (m > 0) return m;
-    const w = series('Poids de corps'); return w.length ? w[w.length - 1].v : NaN;
+    const w = series('Poids de corps', true); return w.length ? w[w.length - 1].v : NaN;
 }
 function athHeight() { return val('pTaille'); }
 function loadProfile() {
@@ -979,6 +1012,17 @@ function loadProfile() {
 function saveProfile() {
     lsSet('perf_profile', { nom: document.getElementById('pNom').value.trim(), masse: document.getElementById('pMasse').value.trim(), taille: document.getElementById('pTaille').value.trim() });
     whoRefresh();
+}
+function renderPhases(extraRow) {
+    const ds = Object.keys(S.phase).filter(d => S.phase[d]).sort();
+    let html = ds.map(d => '<div class="phrow"><input type="date" value="' + d + '" aria-label="Début de la phase"><input type="text" value="' + esc(S.phase[d]) + '" placeholder="Nom de la phase" aria-label="Nom de la phase"><button class="x" aria-label="Supprimer">×</button></div>').join('');
+    if (extraRow) html += '<div class="phrow"><input type="date" value="' + (allDates()[0] || todayStr()) + '" aria-label="Début de la phase"><input type="text" value="" placeholder="Nom de la phase" aria-label="Nom de la phase"><button class="x" aria-label="Supprimer">×</button></div>';
+    document.getElementById('phList').innerHTML = html || '<p class="note">Aucune phase définie.</p>';
+}
+function collectPhases() {
+    const np = {};
+    document.querySelectorAll('#phList .phrow').forEach(r => { const i = r.querySelectorAll('input'), d = i[0].value, t = i[1].value.trim(); if (d && t) np[d] = t; });
+    S.phase = np; saveS(); PERIOD = { m: 'all' }; lsSet('perf_period', PERIOD);
 }
 function whoRefresh() {
     const n = document.getElementById('pNom').value.trim();
@@ -1048,7 +1092,7 @@ function currentPhase() {
     return ds.length ? { d: ds[ds.length - 1], t: S.phase[ds[ds.length - 1]] } : null;
 }
 function symmetryHtml() {
-    const dates = allDates().filter(d => rawCell('RSI droit', d) != null && rawCell('RSI gauche', d) != null);
+    const dates = allDates().filter(d => inR(d) && rawCell('RSI droit', d) != null && rawCell('RSI gauche', d) != null);
     if (!dates.length) return '';
     const d = dates[dates.length - 1], a = rawCell('RSI droit', d), b = rawCell('RSI gauche', d), hi = Math.max(a, b);
     const gap = (hi - Math.min(a, b)) / hi * 100, weak = a < b ? 'droite' : (b < a ? 'gauche' : null), ok = gap <= 10;
@@ -1065,9 +1109,18 @@ function renderDash() {
         return;
     }
     const last = dates[dates.length - 1], ph = currentPhase();
+    const inP = dates.filter(inR), segs = phaseSegs();
+    let opts = '<option value="all">Toute la période (' + dates.length + ' séances)</option>' +
+        segs.map((g, i) => '<option value="p' + i + '">' + esc(g.label) + ' · ' + fDate(g.from) + ' → ' + fDate(g.to) + '</option>').join('') +
+        '<option value="d30">30 derniers jours</option><option value="d90">90 derniers jours</option><option value="custom">Dates personnalisées…</option>';
+    const curV = PERIOD.m === 'phase' ? 'p' + PERIOD.i : PERIOD.m === 'days' ? 'd' + PERIOD.n : PERIOD.m;
     let html = '<div class="hero"><div class="big">Dernière séance : ' + fDate(last, true) + '</div><div class="sub">' + dates.length + ' séance' + (dates.length > 1 ? 's' : '') + ' depuis le ' + fDate(dates[0], true) + '</div>' +
-        (ph ? '<span class="phase">Phase : <b>' + esc(ph.t) + '</b> · depuis le ' + fDate(ph.d) + '</span>' : '') + '</div>';
+        (ph ? '<span class="phase">Phase actuelle : <b>' + esc(ph.t) + '</b> · depuis le ' + fDate(ph.d) + '</span>' : '') + '</div>' +
+        '<div class="card" style="padding:12px"><label for="perSel">Période affichée</label><select id="perSel">' + opts.replace('value="' + curV + '"', 'value="' + curV + '" selected') + '</select>' +
+        (PERIOD.m === 'custom' ? '<div class="row2" style="margin-top:8px"><div><label>Du</label><input type="date" id="perFrom" value="' + (range().from) + '"></div><div><label>Au</label><input type="date" id="perTo" value="' + (range().to) + '"></div></div>' : '') +
+        '<p class="note" style="margin:8px 0 0">' + (range() ? inP.length + ' séance' + (inP.length > 1 ? 's' : '') + ' sur cette période : les valeurs, le meilleur résultat et l\'évolution ne tiennent compte que d\'elle.' : 'Choisis une phase ou une période pour comparer. Les phases se définissent dans Données.') + '</p></div>';
     const groups = GROUPS.map(g => ({ g: g, rows: allRows().filter(r => r.g === g.id && series(r.k).length) })).filter(x => x.rows.length);
+    if (!groups.length) { el.innerHTML = html + '<div class="card empty"><p class="note" style="margin:0">Aucune mesure sur cette période.</p></div>'; return; }
     const extra = (S.custom || []).map(r => r.g).filter((g, i, a) => a.indexOf(g) === i && !GROUPS.some(x => x.id === g));
     html += '<div class="chips" id="chips"><button data-f="all" class="' + (FILTER === 'all' ? 'active' : '') + '">Tout</button>' +
         groups.map(x => '<button data-f="' + x.g.id + '" class="' + (FILTER === x.g.id ? 'active' : '') + '">' + esc(x.g.label) + '</button>').join('') + '</div>';
@@ -1120,7 +1173,7 @@ function evoChart(r, st, k) {
     const pts = st.s.map(p => ({ t: dObj(p.date).getTime(), y: p.v, date: p.date }));
     const W = 640, H = 290, l = 46, rr = 16, t = 26, b = 30, pw = W - l - rr, ph = H - t - b;
     let t0 = pts[0].t, t1 = pts[pts.length - 1].t;
-    const phases = Object.keys(S.phase).filter(d => S.phase[d]).sort().map(d => ({ t: dObj(d).getTime(), d: d, label: S.phase[d] }));
+    const phases = Object.keys(S.phase).filter(d => S.phase[d] && inR(d)).sort().map(d => ({ t: dObj(d).getTime(), d: d, label: S.phase[d] }));
     phases.forEach(p => { if (p.t < t0) t0 = p.t; });
     const pad = Math.max((t1 - t0) * 0.04, 2 * 86400000); t0 -= pad; t1 += pad;
     const yv = pts.map(p => p.y).concat([st.best]);
@@ -1152,7 +1205,7 @@ function openSheet(k) {
         '<td style="width:40px">' + (r.der ? '' : '<button class="x" style="width:34px;height:34px;font-size:1rem" data-del="' + p.date + '" aria-label="Supprimer">×</button>') + '</td></tr>').join('');
     document.getElementById('sheetPanel').innerHTML =
         '<div class="sheet-top"><div><div class="eyebrow">' + esc(GROUPS.concat([]).find(g => g.id === r.g).label) + '</div><h2>' + esc(rName(r)) + (r.sub ? ' <span style="color:var(--mute);font-weight:600;font-size:1rem">· ' + esc(r.sub) + '</span>' : '') + '</h2></div><button class="x" id="sheetX" aria-label="Fermer">×</button></div>' +
-        '<div class="stats"><div class="stat"><b>' + nf(st.last.v, r.d) + '</b><span>DERNIER (' + esc(r.u || '—') + ')</span></div><div class="stat"><b>' + nf(st.best, r.d) + '</b><span>MEILLEUR</span></div><div class="stat"><b>' + nf(st.first.v, r.d) + '</b><span>DÉBUT</span></div>' +
+        (range() ? '<p class="note" style="margin:-4px 0 10px">Période : ' + esc(rangeLabel()) + '</p>' : '') + '<div class="stats"><div class="stat"><b>' + nf(st.last.v, r.d) + '</b><span>DERNIER (' + esc(r.u || '—') + ')</span></div><div class="stat"><b>' + nf(st.best, r.d) + '</b><span>MEILLEUR</span></div><div class="stat"><b>' + nf(st.first.v, r.d) + '</b><span>DÉBUT</span></div>' +
         '<div class="stat"><b class="chip ' + cls + '" style="font-size:1rem;white-space:nowrap">' + (st.pct == null ? '-' : (st.pct > 0 ? '+' : '') + nf(st.pct, 1) + ' %') + '</b><span>ÉVOLUTION</span></div></div>' +
         '<div class="card" style="padding:10px 8px 6px"><div class="readout" id="readout">Touche un point pour voir le détail.</div><div class="chart">' + ev.svg + '</div></div>' +
         '<div class="card"><h2>Toutes les mesures</h2><table class="dtable">' + rows + '</table>' + (r.der ? '<p class="note" style="margin:8px 0 0">Valeur calculée automatiquement.</p>' : '') + '</div>';
@@ -1207,6 +1260,7 @@ function saveForm() {
     const ph = document.getElementById('sPhase').value.trim();
     const cur = currentPhase();
     if (ph && !(cur && cur.t === ph && cur.d < date)) S.phase[date] = ph; else delete S.phase[date];
+    renderPhases(false);
     if (saveS()) { toast('Séance du ' + fDate(date) + ' enregistrée (' + n + ' valeur' + (n > 1 ? 's' : '') + ')', 'Voir', () => go('dash')); }
     else toast('Sauvegarde impossible dans ce navigateur');
 }
@@ -1357,7 +1411,7 @@ function applyImport(replace) {
     Object.keys(r.v).forEach(k => { if (!S.v[k]) S.v[k] = {}; Object.assign(S.v[k], r.v[k]); });
     Object.assign(S.phase, r.phase); Object.assign(S.rec, r.rec);
     saveS(); PENDING = null; document.getElementById('impBox').style.display = 'none'; document.getElementById('xlsFile').value = '';
-    buildForm(); toast('Import terminé : ' + r.dates.length + ' séances', 'Voir', () => go('dash'));
+    buildForm(); renderPhases(false); toast('Import terminé : ' + r.dates.length + ' séances', 'Voir', () => go('dash'));
 }
 
 /* =====================================================================
@@ -1371,7 +1425,7 @@ function exportCsv() {
     const ds = allDates(); if (!ds.length) { toast('Aucune donnée'); return; }
     const q = s => '"' + String(s).replace(/"/g, '""') + '"', dec = x => x == null ? '' : String(Math.round(x * 10000) / 10000).replace('.', ',');
     const lines = [['Test', 'Unité'].concat(ds).map(q).join(';'), ['Phase', ''].concat(ds.map(d => S.phase[d] || '')).map(q).join(';')];
-    allRows().forEach(r => { const s = series(r.k); if (!s.length) return; lines.push([q(r.k), q(r.u)].concat(ds.map(d => dec(cellAt(r.k, d)))).join(';')); });
+    allRows().forEach(r => { const s = series(r.k, true); if (!s.length) return; lines.push([q(r.k), q(r.u)].concat(ds.map(d => dec(cellAt(r.k, d)))).join(';')); });
     downloadBlob(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'suivi_performance.csv');
 }
 function exportBackup() {
@@ -1389,7 +1443,7 @@ function importBackup(file) {
                 if (d.profile) { lsSet('perf_profile', d.profile); loadProfile(); }
             } else if (Array.isArray(d.history)) migrateHistoryEntries(d.history);
             else throw new Error('format');
-            saveS(); buildForm(); toast('Sauvegarde restaurée', 'Voir', () => go('dash'));
+            saveS(); buildForm(); renderPhases(false); toast('Sauvegarde restaurée', 'Voir', () => go('dash'));
         } catch (e) { toast('Fichier de sauvegarde non reconnu'); }
     };
     rd.readAsText(file);
@@ -1412,7 +1466,7 @@ function lsSet(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); ret
 
 if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     buildInputs();
-    loadS(); loadProfile(); buildForm();
+    loadS(); loadProfile(); buildForm(); PERIOD = lsGet('perf_period', { m: 'all' }); renderPhases(false);
     const bind = (ids, fn) => ids.forEach(id => document.getElementById(id).addEventListener('input', fn));
     document.addEventListener('click', ev => {
         const g = ev.target.closest && ev.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
@@ -1420,6 +1474,26 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
         const f = ev.target.closest && ev.target.closest('#chips [data-f]'); if (f) { FILTER = f.dataset.f; renderDash(); return; }
         if (ev.target.id === 'sheet') closeSheet();
     });
+    document.getElementById('dashBody').addEventListener('change', ev => {
+        const t = ev.target;
+        if (t.id === 'perSel') {
+            const v = t.value;
+            PERIOD = v === 'all' ? { m: 'all' } : v === 'custom' ? { m: 'custom', from: (range() || {}).from, to: (range() || {}).to } : v[0] === 'p' ? { m: 'phase', i: +v.slice(1) } : { m: 'days', n: +v.slice(1) };
+        } else if (t.id === 'perFrom' || t.id === 'perTo') {
+            PERIOD = { m: 'custom', from: document.getElementById('perFrom').value, to: document.getElementById('perTo').value };
+            if (PERIOD.from && PERIOD.to && PERIOD.from > PERIOD.to) { const x = PERIOD.from; PERIOD.from = PERIOD.to; PERIOD.to = x; }
+        } else return;
+        lsSet('perf_period', PERIOD); renderDash();
+    });
+    document.getElementById('phList').addEventListener('change', ev => {
+        const row = ev.target.closest('.phrow'), i = row ? row.querySelectorAll('input') : [];
+        if (!row || !i[0].value || !i[1].value.trim()) return;   // ligne incomplète : on attend le nom
+        collectPhases();
+        const keep = Array.from(document.querySelectorAll('#phList .phrow')).filter(r => { const x = r.querySelectorAll('input'); return !x[0].value || !x[1].value.trim(); }).length;
+        renderPhases(keep > 0); toast('Phases enregistrées');
+    });
+    document.getElementById('phList').addEventListener('click', ev => { if (ev.target.classList.contains('x')) { ev.target.closest('.phrow').remove(); collectPhases(); renderPhases(false); } });
+    document.getElementById('phAdd').addEventListener('click', () => { renderPhases(true); const i = document.querySelectorAll('#phList .phrow input[type=text]'); if (i.length) i[i.length - 1].focus(); });
     document.getElementById('seg').addEventListener('click', ev => { const b = ev.target.closest('[data-sub]'); if (b) sub(b.dataset.sub); });
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeSheet(); });
     /* fiche : modification / suppression d'une valeur */
@@ -1454,7 +1528,7 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     document.getElementById('exRestoreFile').addEventListener('change', ev => { const f = ev.target.files && ev.target.files[0]; if (f) importBackup(f); ev.target.value = ''; });
     document.getElementById('wipe').addEventListener('click', () => {
         if (!confirm('Effacer définitivement toutes les données du tableau de bord ?')) return;
-        S = { v: {}, phase: {}, rec: {}, custom: [] }; saveS(); buildForm(); toast('Données effacées');
+        S = { v: {}, phase: {}, rec: {}, custom: [] }; saveS(); buildForm(); renderPhases(false); PERIOD = { m: 'all' }; toast('Données effacées');
     });
     /* mesurer : sprint F-V et saut */
     bind(['fvTemp', 'fvPress'].concat(Array.from({ length: 8 }, (_, i) => ['fvD' + (i + 1), 'fvT' + (i + 1)]).flat()), calculFV);
