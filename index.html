@@ -2,122 +2,326 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Calculateur Tests de Performance</title>
-<meta name="theme-color" content="#007bff">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Suivi de performance</title>
+<meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1217" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Perf Tests">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Performance">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
-    body { font-family: Arial, sans-serif; background: #f4f4f9; color: #333; padding: 10px; max-width: 520px; margin: auto; }
-    .card { background: white; padding: 14px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 12px; }
-    h3 { font-size: 0.9rem; margin: 12px 0 5px 0; }
-    .input-group { margin-bottom: 8px; }
-    label { display: block; font-size: 0.8rem; margin-bottom: 2px; font-weight: bold; }
-    input, select { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; min-height: 40px; }
-    input[type=checkbox] { width: auto; min-height: 0; margin-right: 6px; }
-    input[type=range] { padding: 0; }
-    label.chk { font-weight: normal; margin: 6px 0; }
-    .result { margin-top: 10px; padding: 10px; background: #e9ecef; border-radius: 6px; font-size: 0.88rem; }
-    .result p { margin: 4px 0; }
-    .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
-    .tile { background: #e9ecef; border-radius: 8px; padding: 8px 4px; text-align: center; }
-    .tile .v { font-size: 1.35rem; font-weight: bold; color: #28a745; }
-    .tile .l { font-size: 0.7rem; color: #555; margin-top: 2px; }
-    .warn { color: #b35c00; font-size: 0.8rem; margin-top: 6px; min-height: 1em; }
-    .note { font-size: 0.78rem; color: #666; margin: 0 0 8px 0; }
-    details { margin-top: 8px; }
-    summary { cursor: pointer; font-weight: bold; font-size: 0.85rem; padding: 6px 0; }
-    .refs { font-size: 0.72rem; color: #777; }
-    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
-    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-    .tab-menu { display: flex; gap: 5px; margin-bottom: 14px; }
-    .tab-btn { flex: 1; padding: 10px 2px; border: none; background: #ddd; cursor: pointer; font-weight: bold; font-size: 0.78rem; border-radius: 6px; min-height: 44px; }
-    .tab-btn.active { background: #007bff; color: white; }
-    .section { display: none; }
-    .section.active { display: block; }
-    .btn { padding: 8px 12px; border: none; background: #007bff; color: white; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: bold; min-height: 40px; }
-    .btn.sec { background: #6c757d; }
-    .btn.danger { background: #d9534f; }
-    .btn:disabled { opacity: 0.5; cursor: default; }
-    .btnrow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
-    .saved { font-size: 0.8rem; color: #28a745; }
-    .chart { margin-top: 10px; }
-    .chart svg { background: #fafafa; border-radius: 6px; }
-    .chart .ct { font-size: 0.75rem; color: #555; margin: 0 0 2px 2px; }
-    .vwrap { position: relative; overflow: hidden; background: #000; border-radius: 6px; line-height: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-    .vwrap.zoomed { touch-action: none; cursor: grab; }
-    .vwrap.zoomed.drag { cursor: grabbing; }
-    .vwrap video { display: block; width: 100%; max-height: 320px; transform-origin: 0 0; border-radius: 0; will-change: transform; }
-    .vwrap .cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 1px solid rgba(255,255,0,.8); border-radius: 50%; pointer-events: none; display: none; }
-    .vwrap.zoomed .cross { display: block; }
-    .zoomrow { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
-    .zoomrow input[type=range] { flex: 1; min-height: 30px; }
-    .zoomrow .zl { font-size: 0.8rem; font-weight: bold; min-width: 34px; text-align: right; }
-    .vgrid { display: block; }
-    .kbd { display: none; }
-    @media (min-width: 900px) {
-        body { max-width: 1180px; padding: 18px 24px; }
-        .tab-btn { font-size: 0.95rem; }
-        .section:not(#video) { max-width: 680px; margin-left: auto; margin-right: auto; }
-        .vgrid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
-        .vwrap video { max-height: 68vh; }
-        .vright { position: sticky; top: 10px; }
-        .kbd { display: block; }
-        .btn { min-height: 36px; }
+:root {
+    --bg: #F4F1EA; --card: #FFFFFF; --ink: #15181E; --mute: #6B7078; --line: #E4DFD4; --soft: #EFEBE2;
+    --acc: #E4572E; --acc-ink: #FFFFFF; --good: #17875A; --bad: #C8372D; --warn: #B35C00;
+    --r: 16px; --nav-h: 64px;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #0F1217; --card: #171B22; --ink: #ECEFF4; --mute: #98A0AD; --line: #262B35; --soft: #1E232C;
+        --acc: #FF7A4D; --acc-ink: #1A0D07; --good: #3DD598; --bad: #FF6B5E; --warn: #F0A24A;
     }
-    table.hist { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
-    table.hist th, table.hist td { border-bottom: 1px solid #eee; padding: 4px 3px; text-align: right; white-space: nowrap; }
-    table.hist th:first-child, table.hist td:first-child { text-align: left; }
-    .scrollx { overflow-x: auto; }
-    .markrow { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; margin: 4px 0; }
-    .markrow span.t { flex: 1; }
-    .markrow button { padding: 4px 8px; font-size: 0.75rem; min-height: 36px; }
-    .ptrow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 4px; }
-    .trial input + input { margin-top: 4px; }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
+button { font-family: inherit; }
+
+/* ---- structure ---- */
+.app { min-height: 100vh; padding-bottom: calc(var(--nav-h) + 18px + env(safe-area-inset-bottom)); }
+main { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 0 10px; }
+.top h1 { font-size: 1.5rem; font-weight: 800; }
+.who { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 12px 6px 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer; max-width: 55%; }
+.who i { width: 26px; height: 26px; border-radius: 50%; background: var(--acc); color: var(--acc-ink); display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 0.8rem; flex: none; }
+.who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen { display: none; }
+.screen.active { display: block; animation: in .18s ease-out; }
+@keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.nav .brand { display: none; }
+.nav button { flex: 1; height: var(--nav-h); border: 0; background: none; color: var(--mute); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 0.7rem; font-weight: 700; cursor: pointer; position: relative; }
+.nav button svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.nav button.active { color: var(--ink); }
+.nav button.active::before { content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--acc); }
+
+/* ---- éléments communs ---- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 12px; }
+.card > h2, .h2 { font-size: 1.02rem; font-weight: 800; margin-bottom: 8px; }
+.eyebrow { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.09em; color: var(--mute); }
+.note { font-size: 0.8rem; color: var(--mute); margin: 0 0 10px; }
+.refs { font-size: 0.74rem; color: var(--mute); }
+.warn { color: var(--warn); font-size: 0.82rem; margin-top: 6px; min-height: 1em; }
+.saved { font-size: 0.82rem; color: var(--good); }
+label { display: block; font-size: 0.76rem; margin-bottom: 4px; font-weight: 700; color: var(--mute); }
+label.chk { font-weight: 500; color: var(--ink); font-size: 0.88rem; margin: 8px 0; }
+input, select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; font-size: 16px; min-height: 44px; font-family: inherit; }
+input:focus, select:focus, button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+input[type=checkbox] { width: 18px; min-height: 0; height: 18px; margin-right: 8px; vertical-align: -3px; accent-color: var(--acc); }
+input[type=range] { padding: 0; min-height: 32px; accent-color: var(--acc); }
+input[type=file] { padding: 8px; }
+.input-group { margin-bottom: 10px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.btn { padding: 9px 16px; border: 0; background: var(--acc); color: var(--acc-ink); border-radius: 10px; cursor: pointer; font-size: 0.9rem; font-weight: 800; min-height: 44px; }
+.btn.sec { background: var(--soft); color: var(--ink); }
+.btn.ghost { background: none; color: var(--acc); padding-left: 4px; padding-right: 4px; }
+.btn.danger { background: none; color: var(--bad); border: 1px solid var(--bad); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.full { width: 100%; }
+.btnrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+details { margin-top: 10px; }
+summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0; }
+.result { margin-top: 10px; padding: 10px 12px; background: var(--soft); border-radius: 10px; font-size: 0.88rem; }
+.result p { margin: 4px 0; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.tile { background: var(--soft); border-radius: 12px; padding: 12px 6px; text-align: center; }
+.tile .v { font-size: 1.6rem; font-weight: 800; color: var(--acc); }
+.tile .l { font-size: 0.7rem; color: var(--mute); margin-top: 2px; font-weight: 600; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .ct { font-size: 0.78rem; color: var(--mute); margin: 8px 0 2px; }
+.ptrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.ptrow label { margin: 0; }
+.trial input + input { margin-top: 6px; }
+
+/* ---- segmented ---- */
+.seg { display: flex; background: var(--soft); border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 12px; }
+.seg button { flex: 1; border: 0; background: none; color: var(--mute); font-weight: 800; font-size: 0.86rem; padding: 10px 4px; border-radius: 9px; min-height: 42px; cursor: pointer; }
+.seg button.active { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.panel { display: none; }
+.panel.active { display: block; }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips button { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 8px 14px; font-size: 0.82rem; font-weight: 700; cursor: pointer; min-height: 38px; }
+.chips button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* ---- tableau de bord ---- */
+.hero { padding: 4px 0 12px; }
+.hero .big { font-size: 1.05rem; font-weight: 700; }
+.hero .sub { color: var(--mute); font-size: 0.85rem; margin-top: 2px; }
+.phase { display: inline-block; margin-top: 8px; padding: 5px 11px; border-radius: 999px; background: var(--soft); font-size: 0.8rem; font-weight: 700; }
+.phase b { color: var(--acc); }
+.group-h { display: flex; align-items: center; gap: 10px; margin: 18px 0 10px; }
+.group-h::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mcard { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 13px 13px 11px; cursor: pointer; color: var(--ink); display: flex; flex-direction: column; gap: 4px; min-width: 0; transition: border-color .15s, transform .1s; }
+.mcard:active { transform: scale(.98); }
+.mcard:hover { border-color: var(--mute); }
+.mc-l { font-size: 0.74rem; font-weight: 800; color: var(--mute); text-transform: uppercase; letter-spacing: 0.05em; line-height: 1.2; min-height: 1.8em; }
+.mc-v { display: flex; align-items: baseline; gap: 4px; }
+.mc-v b { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+.mc-v small { font-size: 0.78rem; color: var(--mute); font-weight: 700; }
+.chip { font-size: 0.76rem; font-weight: 800; }
+.chip.up { color: var(--good); } .chip.down { color: var(--bad); } .chip.flat { color: var(--mute); }
+.chip i { font-style: normal; font-weight: 500; color: var(--mute); }
+.spark { width: 100%; height: 34px; margin-top: 2px; display: block; overflow: visible; }
+.mc-f { font-size: 0.72rem; color: var(--mute); }
+.watch { display: flex; flex-direction: column; gap: 8px; }
+.sym-row { display: grid; grid-template-columns: 62px 1fr 48px; gap: 8px; align-items: center; font-size: 0.82rem; font-weight: 700; }
+.sym-bar { height: 12px; background: var(--soft); border-radius: 6px; overflow: hidden; }
+.sym-bar i { display: block; height: 100%; background: var(--acc); border-radius: 6px; }
+.sym-verdict { font-size: 0.84rem; font-weight: 700; }
+.empty { text-align: center; padding: 28px 12px; }
+.empty h2 { font-size: 1.2rem; margin-bottom: 6px; }
+.empty .btnrow { justify-content: center; }
+
+/* ---- fiche détail (feuille) ---- */
+.sheet { position: fixed; inset: 0; z-index: 40; display: none; background: rgba(10,12,16,.55); }
+.sheet.open { display: block; }
+.sheet-panel { position: absolute; left: 0; right: 0; bottom: 0; top: 0; background: var(--bg); overflow-y: auto; padding: calc(14px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); animation: up .2s ease-out; }
+@keyframes up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.sheet-top h2 { font-size: 1.35rem; font-weight: 800; }
+.x { border: 0; background: var(--soft); color: var(--ink); width: 40px; height: 40px; border-radius: 50%; font-size: 1.3rem; cursor: pointer; flex: none; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; text-align: center; }
+.stat b { display: block; font-size: 1.15rem; font-weight: 800; }
+.stat span { font-size: 0.68rem; color: var(--mute); font-weight: 700; }
+.readout { min-height: 1.4em; font-size: 0.86rem; font-weight: 700; margin: 4px 0 6px; }
+.dtable { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.dtable td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.dtable td.r { text-align: right; width: 38%; }
+.dtable input { min-height: 38px; padding: 5px 8px; text-align: right; font-size: 15px; }
+.dtable .ph { color: var(--mute); font-size: 0.76rem; }
+
+/* ---- séance ---- */
+.fgroup { margin-top: 16px; }
+.frow { display: grid; grid-template-columns: 1fr 96px 34px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+.frow:last-child { border-bottom: 0; }
+.frow input { text-align: right; min-height: 40px; padding: 6px 8px; font-size: 16px; }
+.frow .u { color: var(--mute); font-size: 0.78rem; }
+.frow .nm small { display: block; color: var(--mute); font-size: 0.72rem; }
+.savebar { position: sticky; bottom: calc(var(--nav-h) + 8px + env(safe-area-inset-bottom)); background: var(--bg); padding: 10px 0 4px; z-index: 5; }
+
+/* ---- vidéo ---- */
+.vwrap { position: relative; overflow: hidden; background: #000; border-radius: 12px; line-height: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.vwrap.zoomed { touch-action: none; cursor: grab; }
+.vwrap.zoomed.drag { cursor: grabbing; }
+.vwrap video { display: block; width: 100%; max-height: 320px; transform-origin: 0 0; will-change: transform; }
+.vwrap .cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 1px solid rgba(255,255,0,.85); border-radius: 50%; pointer-events: none; display: none; }
+.vwrap.zoomed .cross { display: block; }
+.zoomrow { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.zoomrow .btn { min-width: 44px; padding: 6px 10px; }
+.zoomrow input[type=range] { flex: 1; }
+.zoomrow .zl { font-size: 0.82rem; font-weight: 800; min-width: 34px; text-align: right; }
+.vgrid { display: block; }
+.kbd { display: none; }
+.markrow { display: flex; align-items: center; gap: 6px; font-size: 0.86rem; margin: 6px 0; }
+.markrow span.t { flex: 1; min-width: 0; }
+.markrow button { padding: 4px 10px; font-size: 0.8rem; min-height: 40px; }
+#vidStep { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+#vidStep .btn { padding: 8px 2px; }
+
+/* ---- divers ---- */
+.toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); background: var(--ink); color: var(--bg); padding: 11px 16px; border-radius: 12px; font-size: 0.88rem; font-weight: 700; z-index: 60; opacity: 0; pointer-events: none; transition: all .2s; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button { background: none; border: 0; color: var(--acc); font-weight: 800; font-size: 0.88rem; cursor: pointer; padding: 0; }
+
+@media (min-width: 900px) {
+    .app { padding-bottom: 24px; padding-left: 220px; }
+    .nav { top: 0; bottom: 0; width: 220px; right: auto; flex-direction: column; border-top: 0; border-right: 1px solid var(--line); padding: 24px 12px; gap: 4px; }
+    .nav .brand { display: block; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; padding: 0 12px 18px; }
+    .nav .brand span { color: var(--acc); }
+    .nav button { flex: none; height: 46px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; border-radius: 12px; font-size: 0.92rem; }
+    .nav button.active { background: var(--soft); }
+    .nav button.active::before { top: 12px; bottom: 12px; left: 0; right: auto; width: 3px; height: auto; border-radius: 0 3px 3px 0; }
+    main { max-width: 1100px; padding: 0 32px; }
+    .grid { grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .sheet-panel { left: 50%; right: auto; top: 5vh; bottom: 5vh; width: min(760px, 92vw); transform: translateX(-50%); border-radius: 20px; animation: none; }
+    .toast { bottom: 24px; }
+    .vgrid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 22px; align-items: start; }
+    .vwrap video { max-height: 66vh; }
+    .vright { position: sticky; top: 12px; }
+    .kbd { display: block; }
+    #s-seance .fwrap { columns: 2; column-gap: 28px; }
+    #s-seance .fgroup { break-inside: avoid; }
+    .btn { min-height: 40px; }
+}
 </style>
 </head>
 <body>
+<div class="app">
 
-<!-- ATHLÈTE (source unique de la masse et de la taille) -->
-<div class="card">
-    <details id="athDet" style="margin-top:0">
-        <summary id="athSum" style="margin:0;padding:0">Athlète à renseigner</summary>
-        <div class="row3" style="margin-top:8px">
-            <div class="input-group"><label>Nom</label><input type="text" id="pNom" list="athList" placeholder="ex : Léa" autocomplete="off"><datalist id="athList"></datalist></div>
-            <div class="input-group"><label>Masse (kg)</label><input type="text" inputmode="decimal" id="pMasse" placeholder="75"></div>
-            <div class="input-group"><label>Taille (cm)</label><input type="text" inputmode="decimal" id="pTaille" placeholder="178"></div>
-        </div>
-        <div class="btnrow">
-            <button class="btn sec" id="pSave">Enregistrer l'athlète</button>
-            <button class="btn danger" id="pDel">Supprimer</button>
-            <span class="saved" id="pMsg"></span>
-        </div>
-        <p class="note" style="margin-top:6px">Les résultats enregistrés sont rattachés à ce nom. Tout reste dans ce navigateur, sur cet appareil.</p>
-    </details>
-</div>
+<nav class="nav" id="nav">
+    <div class="brand">Suivi <span>perf.</span></div>
+    <button data-go="dash" class="active"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Tableau</button>
+    <button data-go="mesurer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M9 2h6"/></svg>Mesurer</button>
+    <button data-go="seance"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M12 14v4M10 16h4"/></svg>Séance</button>
+    <button data-go="data"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>Données</button>
+</nav>
 
-<div class="card">
-    <div class="tab-menu">
-        <button class="tab-btn active" data-tab="sprint">Sprint</button>
-        <button class="tab-btn" data-tab="sauts">Sauts</button>
-        <button class="tab-btn" data-tab="video">Vidéo</button>
-        <button class="tab-btn" data-tab="force">Force</button>
-        <button class="tab-btn" data-tab="histo">Historique</button>
+<main>
+<header class="top">
+    <h1 id="scrTitle">Tableau de bord</h1>
+    <button class="who" id="who" data-go="data"><i id="whoI">+</i><span id="whoN">Ajouter l'athlète</span></button>
+</header>
+
+<!-- ============ TABLEAU DE BORD ============ -->
+<section id="s-dash" class="screen active">
+    <div id="dashBody"></div>
+</section>
+
+<!-- ============ MESURER ============ -->
+<section id="s-mesurer" class="screen">
+    <div class="seg" id="seg">
+        <button data-sub="video" class="active">Vidéo</button>
+        <button data-sub="sauts">Saisie saut</button>
+        <button data-sub="sprint">Profil F-V</button>
     </div>
-
-    <!-- SPRINT -->
-    <div id="sprint" class="section active">
-        <div class="input-group"><label>Test</label>
-            <select id="sprintTest">
-                <option value="fv">Profil force-vitesse (accélération)</option>
-                <option value="rsa">Sprints répétés</option>
+    <!-- VIDÉO -->
+    <div id="video" class="panel active">
+<div class="card">
+        <p class="note">Filme de côté, caméra fixe, en ralenti. La vidéo reste sur ton appareil.</p>
+        <div class="input-group"><label>Quoi mesurer ?</label>
+            <select id="vidMode">
+                <option value="cmj">Saut (CMJ / SJ)</option>
+                <option value="rsi">Drop jump (RSI)</option>
+                <option value="sprint">Sprint : temps de passage</option>
             </select>
         </div>
+        <details id="camDet">
+            <summary id="camSum">Caméra : 240 img/s</summary>
+            <div class="input-group"><label>Images/s filmées</label><input type="text" inputmode="decimal" id="vidCapFps" value="240"></div>
+            <label class="chk"><input type="checkbox" id="vidSlow" checked>Ralenti lu à une autre vitesse (ex. iPhone)</label>
+            <div class="input-group" id="vidFileWrap"><label>Images/s du fichier (vitesse de lecture)</label><input type="text" inputmode="decimal" id="vidFileFps" value="30"></div>
+            <p class="note">Préréglé pour un ralenti iPhone 240 img/s lu à 30 img/s.</p>
+        </details>
+        <div class="input-group" id="vidDistWrap" style="display:none"><label>Distances des passages (m, séparées par des virgules)</label><input type="text" id="vidDists" value="10, 20, 30, 40"></div>
+        <div class="input-group"><label>Vidéo</label><input type="file" id="vidFile" accept="video/*"></div>
+</div>
+        <div class="vgrid"><div class="vleft card">
+        <div class="vwrap" id="vwrap"><video id="vid" playsinline muted preload="auto"></video><div class="cross"></div></div>
+        <div class="zoomrow"><button class="btn sec" id="zOut" aria-label="Zoom arrière">−</button><input type="range" id="zSlider" min="1" max="8" step="0.1" value="1" aria-label="Zoom"><button class="btn sec" id="zIn" aria-label="Zoom avant">+</button><span class="zl" id="zLbl">×1</span><button class="btn sec" id="zReset">1×</button></div>
+        <p class="note" style="margin:6px 0 0">Zoom : glisse pour déplacer l'image (molette ou double-clic sur ordinateur). Place le pied sous le cercle jaune, puis avance image par image.</p>
+        <div class="input-group" style="margin-top:6px"><input type="range" id="vidSlider" min="0" max="0" value="0" step="1"></div>
+        <p class="note" id="vidInfo">Aucune vidéo chargée.</p>
+        <div id="vidStep">
+            <button class="btn sec" data-step="-10">−10</button>
+            <button class="btn sec" data-step="-1">◀ −1</button>
+            <button class="btn sec" data-step="1">+1 ▶</button>
+            <button class="btn sec" data-step="10">+10</button>
+            <button class="btn sec" id="vidPlay">Lecture</button>
+        </div>
+        <p class="note kbd" style="margin-top:8px">Clavier : ← → image par image (Maj = ±10) · Espace lecture · M marquer la prochaine marque · + / − / 0 zoom.</p>
+        </div><div class="vright card">
+        <h2 class="h2" style="margin-top:0">Marques</h2>
+        <div id="vidMarks"></div>
+        <div class="result" id="vidOut"></div>
+        <div class="warn" id="vidWarn"></div>
+        <div class="btnrow"><button class="btn" id="vidUse" disabled>Utiliser ce résultat</button></div>
+        </div></div>
+    </div>
 
+    <!-- SAUTS -->
+    <div id="sauts" class="panel">
+<div class="card">
+        <div class="row2">
+            <div class="input-group"><label>Test</label>
+                <select id="jTest">
+                    <option value="cmj">CMJ</option>
+                    <option value="sj">Squat jump</option>
+                    <option value="rsi">Drop jump (RSI)</option>
+                </select>
+            </div>
+            <div class="input-group" id="jModeWrap"><label>Mesure du saut</label>
+                <select id="jMode">
+                    <option value="h">Hauteur (cm)</option>
+                    <option value="t">Temps de vol (ms)</option>
+                </select>
+            </div>
+        </div>
+        <div class="input-group" id="jLegWrap" style="display:none"><label>Appui du drop jump</label>
+            <select id="jLeg"><option value="0">Deux jambes</option><option value="1">Jambe droite</option><option value="2">Jambe gauche</option></select>
+        </div>
+        <p class="note" id="jNote"></p>
+        <div class="row3" id="jTrials">
+            <div class="trial"><label id="jl1">Essai 1</label><input type="text" inputmode="decimal" id="j1a" aria-label="Essai 1"><input type="text" inputmode="decimal" id="j1b" placeholder="contact ms" aria-label="Contact essai 1"></div>
+            <div class="trial"><label id="jl2">Essai 2</label><input type="text" inputmode="decimal" id="j2a" aria-label="Essai 2"><input type="text" inputmode="decimal" id="j2b" placeholder="contact ms" aria-label="Contact essai 2"></div>
+            <div class="trial"><label id="jl3">Essai 3</label><input type="text" inputmode="decimal" id="j3a" aria-label="Essai 3"><input type="text" inputmode="decimal" id="j3b" placeholder="contact ms" aria-label="Contact essai 3"></div>
+        </div>
+        <div class="btnrow"><button class="btn sec full" id="jVideo">📹 Mesurer ce saut sur vidéo</button></div>
+        <div class="tiles">
+            <div class="tile"><div class="v" id="jT1v">-</div><div class="l" id="jT1l"></div></div>
+            <div class="tile"><div class="v" id="jT2v">-</div><div class="l" id="jT2l"></div></div>
+            <div class="tile"><div class="v" id="jT3v">-</div><div class="l" id="jT3l"></div></div>
+        </div>
+        <div class="warn" id="jWarn"></div>
+        <details>
+            <summary>Voir le détail</summary>
+            <div class="result"><p id="jD1">-</p><p id="jD2">-</p></div>
+        </details>
+        <div class="row2" style="margin-top:12px"><div class="input-group" style="margin:0"><label>Date</label><input type="date" id="jDate"></div><div class="input-group" style="margin:0;align-self:end"><button class="btn full" id="jAdd">Ajouter au tableau de bord</button></div></div>
+    </div></div>
+
+    <!-- SPRINT -->
+    <div id="sprint" class="panel">
+<div class="card">
         <div id="fvBlock">
+            <h2 class="h2">Profil force-vitesse (accélération)</h2>
             <p class="note">Départ arrêté. Entre les temps de passage depuis le départ (cellules photoélectriques idéalement, sinon vidéo). 4 passages ou plus recommandés.</p>
             <div class="ptrow"><label>Distance (m)</label><label>Temps (s)</label></div>
             <div id="fvPoints"></div>
@@ -146,197 +350,96 @@
                     <div class="input-group"><label>Pression (mmHg)</label><input type="text" inputmode="decimal" id="fvPress" value="760"></div>
                 </div>
             </details>
-            <div class="btnrow"><button class="btn" data-save="fv">Enregistrer ce résultat</button><span class="saved" id="saved-fv"></span></div>
-            <details>
-                <summary>Sources</summary>
-                <div class="refs">Modèle v(t) = vmax(1 − e<sup>−t/τ</sup>) ajusté par moindres carrés sur les couples distance/temps ; F0 et V0 issus de la régression force-vitesse (avec résistance de l'air), Pmax = F0·V0/4 ; RF = Fh / √(Fh² + (m·g)²) (Samozino et al., 2016, Scand J Med Sci Sports ; Morin &amp; Samozino, 2016 ; Haugen et al., 2019 pour le chronométrage). La masse et la taille viennent de la fiche athlète.</div>
-            </details>
+            <div class="row2" style="margin-top:12px"><div class="input-group" style="margin:0"><label>Date</label><input type="date" id="fvDate"></div><div class="input-group" style="margin:0;align-self:end"><button class="btn full" id="fvAdd">Ajouter au tableau de bord</button></div></div>
         </div>
+    </div></div>
 
-        <div id="rsaBlock" style="display:none">
-            <p class="note">Série de sprints avec récupération courte (ex. 6 × 35 m avec 10 s de repos : RAST). Renseigne au moins 2 sprints, jusqu'à 10.</p>
-            <div class="row2">
-                <div class="input-group"><label>Distance d'un sprint (m)</label><input type="text" inputmode="decimal" id="rsaDist" value="35"></div>
-            </div>
-            <div class="row3" id="rsaInputs"></div>
-            <div class="tiles">
-                <div class="tile"><div class="v" id="rsaDec">-</div><div class="l">Décrément Sdec (%)</div></div>
-                <div class="tile"><div class="v" id="rsaBest">-</div><div class="l">Meilleur (s)</div></div>
-                <div class="tile"><div class="v" id="rsaMean">-</div><div class="l">Moyenne (s)</div></div>
-            </div>
-            <div class="chart" id="rsaChart"></div>
-            <div class="warn" id="rsaWarn"></div>
-            <details>
-                <summary>Voir le détail</summary>
-                <div class="result">
-                    <p>Sprints : <span id="rsaN">-</span> · total : <span id="rsaTotal">-</span> s · pire : <span id="rsaWorst">-</span> s</p>
-                    <p>Fatigue (total − n × meilleur) : <span id="rsaFatigue">-</span> s</p>
-                    <p id="rsaPow">-</p>
-                </div>
-            </details>
-            <div class="btnrow"><button class="btn" data-save="rsa">Enregistrer ce résultat</button><span class="saved" id="saved-rsa"></span></div>
-            <details>
-                <summary>Sources</summary>
-                <div class="refs">Sdec = 100 × (temps total / (n × meilleur temps)) − 100 : indice le plus fiable pour quantifier la fatigue en sprints répétés (Glaister et al., 2008, J Strength Cond Res). Puissance par sprint = masse × distance² / temps³ ; indice de fatigue = (Pmax − Pmin) / somme des temps ; méthode du RAST, définie pour 6 × 35 m (Zacharogiannis et al., 2004 ; Draper &amp; Whyte, 1997). La puissance est une estimation, à comparer d'une séance à l'autre plutôt que dans l'absolu.</div>
-            </details>
-        </div>
-    </div>
+</section>
 
-    <!-- SAUTS -->
-    <div id="sauts" class="section">
+<!-- ============ SÉANCE ============ -->
+<section id="s-seance" class="screen">
+    <div class="card">
         <div class="row2">
-            <div class="input-group"><label>Test</label>
-                <select id="jTest">
-                    <option value="cmj">CMJ</option>
-                    <option value="sj">Squat jump</option>
-                    <option value="rsi">Drop jump (RSI)</option>
-                    <option value="bj">Saut en longueur</option>
-                </select>
-            </div>
-            <div class="input-group" id="jModeWrap"><label>Mesure du saut</label>
-                <select id="jMode">
-                    <option value="h">Hauteur (cm)</option>
-                    <option value="t">Temps de vol (ms)</option>
-                </select>
-            </div>
+            <div class="input-group" style="margin:0"><label>Date de la séance</label><input type="date" id="sDate"></div>
+            <div class="input-group" style="margin:0"><label>Phase / contexte</label><input type="text" id="sPhase" placeholder="ex : Retour blessure"></div>
         </div>
-        <div class="input-group" id="jLegWrap" style="display:none"><label>Appui du drop jump</label>
-            <select id="jLeg"><option value="0">Deux jambes</option><option value="1">Jambe droite</option><option value="2">Jambe gauche</option></select>
-        </div>
-        <p class="note" id="jNote"></p>
-        <div class="row3" id="jTrials">
-            <div class="trial"><label id="jl1">Essai 1</label><input type="text" inputmode="decimal" id="j1a" aria-label="Essai 1"><input type="text" inputmode="decimal" id="j1b" placeholder="contact ms" aria-label="Contact essai 1"></div>
-            <div class="trial"><label id="jl2">Essai 2</label><input type="text" inputmode="decimal" id="j2a" aria-label="Essai 2"><input type="text" inputmode="decimal" id="j2b" placeholder="contact ms" aria-label="Contact essai 2"></div>
-            <div class="trial"><label id="jl3">Essai 3</label><input type="text" inputmode="decimal" id="j3a" aria-label="Essai 3"><input type="text" inputmode="decimal" id="j3b" placeholder="contact ms" aria-label="Contact essai 3"></div>
-        </div>
-        <div class="btnrow"><button class="btn sec" id="jVideo">📹 Mesurer sur vidéo</button></div>
-        <div class="tiles">
-            <div class="tile"><div class="v" id="jT1v">-</div><div class="l" id="jT1l"></div></div>
-            <div class="tile"><div class="v" id="jT2v">-</div><div class="l" id="jT2l"></div></div>
-            <div class="tile"><div class="v" id="jT3v">-</div><div class="l" id="jT3l"></div></div>
-        </div>
-        <div class="warn" id="jWarn"></div>
-        <details>
-            <summary>Voir le détail</summary>
-            <div class="result"><p id="jD1">-</p><p id="jD2">-</p></div>
-        </details>
-        <div class="btnrow"><button class="btn" data-save="jump">Enregistrer ce résultat</button><span class="saved" id="saved-jump"></span></div>
-        <details>
-            <summary>Sources</summary>
-            <div class="refs">Hauteur par temps de vol : h = g·t²/8 (Bosco et al., 1983). Vitesse de décollage v = √(2·g·h). Puissance pic estimée (Sayers et al., 1999, Med Sci Sports Exerc) : squat jump = 60,7·h(cm) + 45,3·masse − 2055 (erreur type 355 W) ; CMJ = 51,9·h(cm) + 48,9·masse − 2007, équation moins précise que celle du SJ. Ce sont des estimations de groupe, pas des mesures. RSI = hauteur (m) / temps de contact (s) (Flanagan &amp; Comyns, 2008) : garder la même hauteur de chute d'une séance à l'autre. Saut en longueur sans élan : seuls la distance et le ratio distance / taille sont donnés ; aucune formule validée ne convertit la distance en puissance.</div>
-        </details>
+        <p class="note" style="margin:10px 0 0">Remplis seulement ce que tu as testé. Les ratios et % du poids de corps sont calculés tout seuls. Si la date existe déjà, ses valeurs sont chargées pour correction.</p>
     </div>
-
-    <!-- VIDÉO -->
-    <div id="video" class="section">
-        <p class="note">La vidéo reste sur ton appareil. Filme de côté, caméra fixe, de préférence en ralenti. Réglages préremplis pour un ralenti iPhone à 240 img/s lu à 30 img/s : modifie-les si besoin.</p>
-        <div class="row2">
-            <div class="input-group"><label>Quoi mesurer ?</label>
-                <select id="vidMode">
-                    <option value="cmj">Saut (CMJ / SJ)</option>
-                    <option value="rsi">Drop jump (RSI)</option>
-                    <option value="sprint">Sprint : temps de passage</option>
-                </select>
-            </div>
-            <div class="input-group"><label>Images/s filmées</label><input type="text" inputmode="decimal" id="vidCapFps" value="240"></div>
+    <div class="fwrap" id="sForm"></div>
+    <div class="savebar">
+        <div class="btnrow" style="margin:0">
+            <button class="btn" id="sSave" style="flex:1">Enregistrer la séance</button>
+            <button class="btn sec" id="sCopy">Copier pour Excel</button>
         </div>
-        <label class="chk"><input type="checkbox" id="vidSlow" checked>Ralenti lu à une autre vitesse (ex. iPhone)</label>
-        <div class="input-group" id="vidFileWrap"><label>Images/s du fichier (vitesse de lecture)</label><input type="text" inputmode="decimal" id="vidFileFps" value="30"></div>
-        <div class="input-group" id="vidDistWrap" style="display:none"><label>Distances des passages (m, séparées par des virgules)</label><input type="text" id="vidDists" value="10, 20, 30, 40"></div>
-        <div class="input-group"><label>Vidéo</label><input type="file" id="vidFile" accept="video/*"></div>
-        <div class="vgrid"><div class="vleft">
-        <div class="vwrap" id="vwrap"><video id="vid" playsinline muted preload="auto"></video><div class="cross"></div></div>
-        <div class="zoomrow"><button class="btn sec" id="zOut" aria-label="Zoom arrière">−</button><input type="range" id="zSlider" min="1" max="8" step="0.1" value="1" aria-label="Zoom"><button class="btn sec" id="zIn" aria-label="Zoom avant">+</button><span class="zl" id="zLbl">×1</span><button class="btn sec" id="zReset">1×</button></div>
-        <p class="note" style="margin-top:4px">Zoom : glisse sur l'image pour la déplacer (molette ou double-clic sur ordinateur). Place la chaussure sous le cercle jaune, puis avance image par image jusqu'au contact.</p>
-        <div class="input-group" style="margin-top:6px"><input type="range" id="vidSlider" min="0" max="0" value="0" step="1"></div>
-        <p class="note" id="vidInfo">Aucune vidéo chargée.</p>
-        <div class="btnrow">
-            <button class="btn sec" data-step="-10">−10</button>
-            <button class="btn sec" data-step="-1">◀ −1</button>
-            <button class="btn sec" data-step="1">+1 ▶</button>
-            <button class="btn sec" data-step="10">+10</button>
-            <button class="btn sec" id="vidPlay">Lecture ralentie</button>
-        </div>
-        <p class="note kbd" style="margin-top:8px">Clavier : ← → image par image (Maj = ±10) · Espace lecture · M marquer la prochaine marque · + / − / 0 zoom.</p>
-        </div><div class="vright">
-        <h3 style="margin-top:0">Marques</h3>
-        <div id="vidMarks"></div>
-        <div class="result" id="vidOut"></div>
-        <div class="warn" id="vidWarn"></div>
-        <div class="btnrow"><button class="btn" id="vidUse" disabled>Utiliser ce résultat</button></div>
-        </div></div>
-        <details>
-            <summary>Précision et sources</summary>
-            <div class="refs">Chaque marque a une incertitude de ± 1 image, soit ± (1000 / images par seconde) ms. À 30 img/s la mesure est trop grossière ; viser 120 img/s ou plus. Sauts : hauteur = g·t²/8 à partir du temps de vol compté en images (Balsalobre-Fernández et al., 2015, application My Jump) ; la méthode suppose un décollage et un atterrissage jambes tendues, pointes de pieds. Sprint : caméra fixe, perpendiculaire à la piste, plots au sol aux distances voulues, repérer l'image où le torse franchit la ligne ; l'angle et le recul de la caméra introduisent une erreur de parallaxe, et un chronométrage par cellules reste plus précis (Haugen et al., 2019).</div>
-        </details>
+        <div class="saved" id="sMsg" style="margin-top:6px"></div>
     </div>
+    <p class="note" style="margin-top:8px">« Copier pour Excel » met la colonne de cette date dans le presse-papiers, dans l'ordre de ton tableau : colle-la sur la ligne « Test » de la première colonne vide avec <b>Collage spécial › Blancs non compris</b>.</p>
+</section>
 
-    <!-- FORCE -->
-    <div id="force" class="section">
-        <h3 style="margin-top:0">Estimation du 1RM</h3>
-        <div class="row2">
-            <div class="input-group"><label>Charge soulevée (kg)</label><input type="text" inputmode="decimal" id="rmLoad" placeholder="80"></div>
-            <div class="input-group"><label>Répétitions (max)</label><input type="text" inputmode="decimal" id="rmReps" placeholder="5"></div>
-        </div>
-        <div class="tiles" style="grid-template-columns:1fr">
-            <div class="tile"><div class="v" id="rmMean">-</div><div class="l">1RM estimé (kg)</div></div>
-        </div>
-        <p class="note" id="rmTable" style="margin-top:6px">-</p>
-        <div class="warn" id="rmWarn"></div>
-        <details>
-            <summary>Voir le détail</summary>
-            <div class="result"><p>Epley : <span id="rmEpley">-</span> kg · Brzycki : <span id="rmBrz">-</span> kg · Lombardi : <span id="rmLom">-</span> kg</p></div>
-        </details>
-        <div class="btnrow"><button class="btn" data-save="rm">Enregistrer</button><span class="saved" id="saved-rm"></span></div>
-
-        <h3>Asymétrie gauche / droite</h3>
-        <p class="note">Même épreuve des deux côtés (saut unilatéral, force...). Seules les valeurs sont enregistrées : note quelle épreuve tu as utilisée.</p>
-        <div class="row2">
-            <div class="input-group"><label>Gauche</label><input type="text" inputmode="decimal" id="asymL" placeholder="22"></div>
-            <div class="input-group"><label>Droite</label><input type="text" inputmode="decimal" id="asymR" placeholder="25"></div>
-        </div>
-        <div class="tiles" style="grid-template-columns:1fr 1fr">
-            <div class="tile"><div class="v" id="asymVal">-</div><div class="l">Asymétrie (%)</div></div>
-            <div class="tile"><div class="v" id="asymWeak">-</div><div class="l">Côté le plus faible</div></div>
-        </div>
-        <p class="note" style="margin-top:6px">Indice de symétrie (LSI) : <span id="asymLsi">-</span> %</p>
-        <div class="warn" id="asymWarn"></div>
-        <div class="btnrow"><button class="btn" data-save="asym">Enregistrer</button><span class="saved" id="saved-asym"></span></div>
-        <details>
-            <summary>Sources</summary>
-            <div class="refs">1RM : Epley = c·(1 + r/30) ; Brzycki = c·36/(37 − r) ; Lombardi = c·r<sup>0,10</sup>. La fiabilité baisse nettement au-delà de 10 répétitions ; avec r = 1 on obtient la charge elle-même. Asymétrie = (max − min) / max × 100 ; LSI = min / max × 100 (Bishop et al., 2018). Des seuils de 10 à 15 % sont souvent cités mais dépendent de l'épreuve et de la variabilité de l'athlète.</div>
-        </details>
-    </div>
-
-    <!-- HISTORIQUE -->
-    <div id="histo" class="section">
-        <p class="note" id="histoWho">Historique de l'athlète sélectionné.</p>
+<!-- ============ DONNÉES ============ -->
+<section id="s-data" class="screen">
+    <div class="card">
+        <h2>Athlète</h2>
         <div class="row3">
-            <div class="input-group"><label>Athlète</label><select id="hAth"></select></div>
-            <div class="input-group"><label>Test</label><select id="hTest"></select></div>
-            <div class="input-group"><label>Indicateur</label><select id="hMetric"></select></div>
+            <div class="input-group"><label>Nom</label><input type="text" id="pNom" placeholder="Prénom" autocomplete="off"></div>
+            <div class="input-group"><label>Masse (kg)</label><input type="text" inputmode="decimal" id="pMasse" placeholder="75"></div>
+            <div class="input-group"><label>Taille (cm)</label><input type="text" inputmode="decimal" id="pTaille" placeholder="178"></div>
         </div>
-        <div class="chart" id="hChart"></div>
-        <div class="scrollx"><table class="hist" id="hTable"></table></div>
-        <div class="btnrow">
-            <button class="btn" id="hCsv">Exporter en CSV</button>
-            <button class="btn sec" id="hBackup">Sauvegarder (fichier)</button>
-            <button class="btn sec" id="hRestoreBtn">Restaurer</button>
-            <input type="file" id="hRestoreFile" accept=".json,application/json" style="display:none">
-            <span class="saved" id="hMsg"></span>
-        </div>
-        <h3>Copier vers mon tableau Excel</h3>
-        <div class="row2">
-            <div class="input-group"><label>Date de la séance</label><input type="date" id="xDate"></div>
-            <div class="input-group"><label>&nbsp;</label><button class="btn" id="xCopy" style="width:100%">Copier la colonne</button></div>
-        </div>
-        <div class="result" id="xPrev" style="white-space:pre-line">-</div>
-        <div class="warn" id="xMsg"></div>
-        <p class="note">Colle dans ton Excel avec <b>Collage spécial › Blancs non compris</b>, sur la case de la ligne 1 de la première colonne vide (ligne « Test »). Les formules de ratios ne sont pas écrasées. Seuls SJ, CMJ et drop jump (RSI, contact, hauteur, droit, gauche) sont remplis, pris dans les résultats enregistrés ce jour-là.</p>
-        <p class="note" style="margin-top:6px">Le CSV s'ouvre dans Excel. La sauvegarde (fichier) contient athlètes et résultats : garde-la pour changer de téléphone ou si les données du navigateur sont effacées.</p>
+        <p class="note" style="margin:0">La masse sert à la puissance estimée des sauts ; sans masse saisie, le dernier « Poids de corps » du tableau est utilisé. La taille sert au profil F-V.</p>
     </div>
+
+    <div class="card">
+        <h2>Importer mon tableau Excel</h2>
+        <p class="note">Choisis ton fichier .xlsx (feuille « Suivi ») : toutes tes dates, tes tests et tes phases sont repris. Le fichier reste sur ton appareil.</p>
+        <input type="file" id="xlsFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <div id="impBox" style="display:none">
+            <div class="result" id="impSum"></div>
+            <div class="btnrow">
+                <button class="btn" id="impReplace">Remplacer mes données</button>
+                <button class="btn sec" id="impMerge">Fusionner</button>
+                <button class="btn ghost" id="impCancel">Annuler</button>
+            </div>
+            <p class="note" style="margin-top:8px">Fusionner garde ce que tu as déjà saisi dans l'appli ; en cas de doublon (même date, même test), la valeur de l'Excel l'emporte.</p>
+        </div>
+        <div class="warn" id="impMsg"></div>
+    </div>
+
+    <div class="card">
+        <h2>Exporter et sauvegarder</h2>
+        <div class="btnrow" style="margin-top:0">
+            <button class="btn sec" id="exCsv">Tableau complet (CSV Excel)</button>
+            <button class="btn sec" id="exBackup">Sauvegarde (fichier)</button>
+            <button class="btn sec" id="exRestore">Restaurer</button>
+            <input type="file" id="exRestoreFile" accept=".json,application/json" style="display:none">
+        </div>
+        <div class="saved" id="dMsg" style="margin-top:8px"></div>
+        <p class="note" style="margin:8px 0 0">Tout est stocké dans ce navigateur, sur cet appareil. Fais une sauvegarde de temps en temps, surtout avant de changer de téléphone ou de vider les données du navigateur.</p>
+    </div>
+
+    <div class="card">
+        <h2>Méthodes et sources</h2>
+        <details style="margin-top:0"><summary>Sauts</summary>
+            <div class="refs">Hauteur par temps de vol : h = g·t²/8 (Bosco et al., 1983) ; vitesse de décollage v = √(2·g·h). Puissance pic estimée (Sayers et al., 1999, Med Sci Sports Exerc) : squat jump = 60,7·h(cm) + 45,3·masse − 2055 (erreur type 355 W) ; CMJ = 51,9·h(cm) + 48,9·masse − 2007, équation moins précise. Ce sont des estimations de groupe, pas des mesures. RSI = hauteur (m) / temps de contact (s) (Flanagan &amp; Comyns, 2008) : garder la même hauteur de chute d'une séance à l'autre. Repère d'asymétrie droite/gauche : écart de 10 % environ, à titre indicatif.</div>
+        </details>
+        <details><summary>Profil force-vitesse</summary>
+            <div class="refs">Modèle v(t) = vmax(1 − e<sup>−t/τ</sup>) ajusté par moindres carrés sur les couples distance/temps ; F0 et V0 issus de la régression force-vitesse (avec résistance de l'air), Pmax = F0·V0/4 ; RF = Fh / √(Fh² + (m·g)²) (Samozino et al., 2016, Scand J Med Sci Sports ; Morin &amp; Samozino, 2016 ; Haugen et al., 2019 pour le chronométrage).</div>
+        </details>
+        <details><summary>Mesure vidéo</summary>
+            <div class="refs">Chaque marque a une incertitude de ± 1 image, soit ± (1000 / images par seconde) ms. À 30 img/s la mesure est trop grossière ; viser 120 img/s ou plus. Sauts : hauteur = g·t²/8 à partir du temps de vol compté en images (Balsalobre-Fernández et al., 2015, application My Jump) ; la méthode suppose un décollage et un atterrissage jambes tendues, pointes de pieds. Sprint : caméra fixe, perpendiculaire à la piste, plots au sol aux distances voulues, repérer l'image où le torse franchit la ligne ; l'angle et le recul de la caméra introduisent une erreur de parallaxe, et un chronométrage par cellules reste plus précis.</div>
+        </details>
+    </div>
+
+    <div class="card">
+        <h2>Zone de danger</h2>
+        <button class="btn danger" id="wipe">Effacer toutes les données du tableau</button>
+    </div>
+</section>
+</main>
 </div>
 
+<!-- fiche détail d'un test -->
+<div class="sheet" id="sheet" aria-hidden="true"><div class="sheet-panel" id="sheetPanel" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"><span id="toastT"></span><button id="toastB" style="display:none"></button></div>
 
 <script>
 const G = 9.81;
@@ -355,20 +458,8 @@ function linReg(x, y) {
     const slope = sxy / sxx;
     return { slope: slope, intercept: my - slope * mx };
 }
-function athMass() { return val('pMasse'); }
-function athHeight() { return val('pTaille'); }
 
 /* ---------- Fonctions de calcul (pures) ---------- */
-function rsaCalc(times) {
-    const n = times.length, total = sum(times), best = Math.min(...times), worst = Math.max(...times);
-    return { n: n, total: total, best: best, worst: worst, mean: total / n,
-             fatigue: total - n * best, sdec: 100 * total / (n * best) - 100 };
-}
-function rsaPower(m, d, times) {
-    const p = times.map(t => (m * d * d) / (t ** 3));
-    const max = Math.max(...p), min = Math.min(...p);
-    return { p: p, max: max, min: min, mean: sum(p) / p.length, fi: (max - min) / sum(times), drop: (max - min) / max * 100 };
-}
 /* Ajustement x(t) = vmax * (t - tau*(1 - exp(-t/tau))) par moindres carrés */
 function fitSprint(pts) {
     let best = null;
@@ -425,15 +516,6 @@ function trialStats(a) {
 function sayersPeak(test, hCm, m) {
     return test === 'sj' ? 60.7 * hCm + 45.3 * m - 2055 : 51.9 * hCm + 48.9 * m - 2007;
 }
-function asymCalc(a, b) {
-    const hi = Math.max(a, b), lo = Math.min(a, b);
-    return { lsi: lo / hi * 100, asym: (hi - lo) / hi * 100, weaker: a < b ? 'gauche' : (b < a ? 'droite' : 'aucun') };
-}
-function rmCalc(w, r) {
-    if (r === 1) return { epley: w, brzycki: w, lombardi: w, mean: w };
-    const e = w * (1 + r / 30), b = w * 36 / (37 - r), l = w * Math.pow(r, 0.10);
-    return { epley: e, brzycki: b, lombardi: l, mean: (e + b + l) / 3 };
-}
 /* Mesure vidéo des sauts : durées comptées en images, converties avec la fréquence de capture */
 function videoCalcJump(mode, marks, cap) {
     const dt = 1000 / cap;
@@ -447,68 +529,8 @@ function videoCalcJump(mode, marks, cap) {
     return { contact: gct, flight: tf, h: h, rsi: (h / 100) / (gct / 1000), dt: dt, errH: 2 * dt / tf * 100, errC: dt / gct * 100 };
 }
 
-/* ---------- Graphiques SVG ---------- */
-function niceTicks(min, max, n) {
-    const span = (max - min) || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
-    const norm = step0 / mag, step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
-    const out = [];
-    for (let v = Math.floor(min / step) * step; v <= max + step * 0.001; v += step) out.push(+v.toFixed(10));
-    return out;
-}
-
-/* o : {title, xmin, xmax, ymin, ymax, xticks:[{x,label}], series:[{type:'bars'|'line'|'dots', pts:[{x,y}], color}], xlabel, ylabel} */
-function svgChart(o) {
-    const W = 440, H = 210, l = 46, r = 12, t = 10, b = 38, pw = W - l - r, ph = H - t - b;
-    const yt = niceTicks(o.ymin, o.ymax, 4);
-    const ymin = Math.min(o.ymin, yt[0]), ymax = Math.max(o.ymax, yt[yt.length - 1]);
-    const X = x => l + (x - o.xmin) / ((o.xmax - o.xmin) || 1) * pw;
-    const Y = y => t + ph - (y - ymin) / ((ymax - ymin) || 1) * ph;
-    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + esc(o.title || '') + '" font-family="Arial" font-size="10">';
-    yt.forEach(v => {
-        s += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#ddd"/>' +
-             '<text x="' + (l - 4) + '" y="' + (Y(v) + 3) + '" text-anchor="end" fill="#666">' + +v.toPrecision(4) + '</text>';
-    });
-    (o.xticks || []).forEach(tk => {
-        s += '<text x="' + X(tk.x) + '" y="' + (t + ph + 13) + '" text-anchor="middle" fill="#666">' + esc(tk.label) + '</text>';
-    });
-    s += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + (t + ph) + '" y2="' + (t + ph) + '" stroke="#999"/>' +
-         '<line x1="' + l + '" x2="' + l + '" y1="' + t + '" y2="' + (t + ph) + '" stroke="#999"/>';
-    o.series.forEach(se => {
-        const c = se.color || '#007bff';
-        if (se.type === 'bars') {
-            const bw = pw / se.pts.length * 0.6;
-            se.pts.forEach(p => { s += '<rect x="' + (X(p.x) - bw / 2) + '" y="' + Y(p.y) + '" width="' + bw + '" height="' + Math.max(0, Y(ymin) - Y(p.y)) + '" fill="' + c + '" rx="2"/>'; });
-        } else {
-            if (se.type === 'line' || se.type === 'dotline') s += '<polyline fill="none" stroke="' + c + '" stroke-width="2" points="' + se.pts.map(p => X(p.x).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/>';
-            if (se.type === 'dots' || se.type === 'dotline') se.pts.forEach(p => { s += '<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="3" fill="' + c + '"/>'; });
-        }
-    });
-    if (o.xlabel) s += '<text x="' + (l + pw / 2) + '" y="' + (H - 4) + '" text-anchor="middle" fill="#555">' + esc(o.xlabel) + '</text>';
-    if (o.ylabel) s += '<text transform="translate(11 ' + (t + ph / 2) + ') rotate(-90)" text-anchor="middle" fill="#555">' + esc(o.ylabel) + '</text>';
-    return s + '</svg>';
-}
-function showChart(id, title, o) {
-    const el = document.getElementById(id);
-    el.innerHTML = o ? '<p class="ct">' + esc(title) + '</p>' + svgChart(o) : '';
-}
-function padRange(vals) {
-    const lo = Math.min(...vals), hi = Math.max(...vals), d = (hi - lo) || Math.abs(hi) * 0.1 || 1;
-    return [lo - d * 0.3, hi + d * 0.3];
-}
-
-
-
-/* ---------- Résultats courants (pour l'enregistrement) ---------- */
-const LAST = {};
-function setLast(key, test, v) { LAST[key] = v ? { test: test, v: v } : null; setText('saved-' + key, ''); }
 
 /* ---------- Sprint ---------- */
-function sprintTestChanged() {
-    const t = document.getElementById('sprintTest').value;
-    document.getElementById('fvBlock').style.display = t === 'fv' ? 'block' : 'none';
-    document.getElementById('rsaBlock').style.display = t === 'rsa' ? 'block' : 'none';
-}
-
 function calculFV() {
     const ids = ['fvV0','fvF0','fvPmax','fvF0abs','fvPmaxAbs','fvVmax','fvTau','fvRF','fvDRF','fvRmse'];
     const spl = document.getElementById('fvSplits');
@@ -522,7 +544,7 @@ function calculFV() {
         if (!isNaN(d) && !isNaN(t) && d > 0 && t > 0) pts.push({ d: d, t: t });
     }
     if (pts.length < 3) { clearIds(ids); return; }
-    if (!(m > 0) || !(H > 0)) { clearIds(ids); setText('fvWarn', 'Renseigne la masse et la taille de l\'athlète (en haut de la page).'); return; }
+    if (!(m > 0) || !(H > 0)) { clearIds(ids); setText('fvWarn', 'Renseigne la masse et la taille de l\'athlète (onglet Données).'); return; }
     pts.sort((a, b) => a.d - b.d);
     for (let i = 1; i < pts.length; i++) {
         if (pts[i].t <= pts[i - 1].t || pts[i].d === pts[i - 1].d) { clearIds(ids); setText('fvWarn', 'Les temps doivent augmenter avec la distance.'); return; }
@@ -548,36 +570,9 @@ function calculFV() {
         xmin: 0, xmax: r.V0, ymin: 0, ymax: r.F0 * 1.05,
         xticks: niceTicks(0, r.V0, 5).filter(x => x <= r.V0).map(x => ({ x: x, label: String(x) })),
         series: [
-            { type: 'dots', color: '#9bbcff', pts: r.v.filter((_, i) => i % 8 === 0).map((x, i) => ({ x: x, y: fvRel[i * 8] })) },
-            { type: 'line', color: '#d9534f', pts: [{ x: 0, y: reg.intercept }, { x: r.V0, y: 0 }] }
+            { type: 'dots', color: 'var(--mute)', pts: r.v.filter((_, i) => i % 8 === 0).map((x, i) => ({ x: x, y: fvRel[i * 8] })) },
+            { type: 'line', color: 'var(--acc)', pts: [{ x: 0, y: reg.intercept }, { x: r.V0, y: 0 }] }
         ], xlabel: 'Vitesse (m/s)', ylabel: 'N/kg'
-    });
-}
-
-function calculRsa() {
-    const ids = ['rsaN','rsaTotal','rsaBest','rsaWorst','rsaMean','rsaFatigue','rsaDec'];
-    const times = [];
-    for (let i = 1; i <= 10; i++) { const v = val('s' + i); if (!isNaN(v)) times.push(v); }
-    setText('rsaWarn', ''); showChart('rsaChart', '', null); setLast('rsa', 'rsa', null);
-    if (times.length < 2) { clearIds(ids); setText('rsaPow', '-'); return; }
-    if (times.some(t => t <= 0)) { clearIds(ids); setText('rsaPow', '-'); setText('rsaWarn', 'Les temps doivent être positifs.'); return; }
-    const r = rsaCalc(times);
-    setText('rsaN', r.n);
-    setText('rsaTotal', fmt(r.total, 2)); setText('rsaBest', fmt(r.best, 2)); setText('rsaWorst', fmt(r.worst, 2));
-    setText('rsaMean', fmt(r.mean, 2)); setText('rsaFatigue', fmt(r.fatigue, 2)); setText('rsaDec', fmt(r.sdec, 2));
-    const data = { Sdec: r.sdec, Total: r.total, Meilleur: r.best };
-    const d = val('rsaDist'), m = athMass();
-    if (d > 0 && m > 0) {
-        const p = rsaPower(m, d, times);
-        data.Pmax = p.max; data.Pmoy = p.mean; data.FI = p.fi; data.Baisse = p.drop;
-        setText('rsaPow', 'Puissance (méthode RAST) : max ' + fmt(p.max, 0) + ' W, moyenne ' + fmt(p.mean, 0) + ' W, min ' + fmt(p.min, 0) + ' W · indice de fatigue ' + fmt(p.fi, 2) + ' W/s · baisse ' + fmt(p.drop, 1) + ' %');
-    } else setText('rsaPow', 'Renseigne la distance et la masse de l\'athlète pour estimer la puissance.');
-    setLast('rsa', 'rsa', data);
-    const rg = padRange(times);
-    showChart('rsaChart', 'Temps par sprint (s)', {
-        xmin: -0.5, xmax: times.length - 0.5, ymin: rg[0], ymax: rg[1],
-        xticks: times.map((_, i) => ({ x: i, label: 'S' + (i + 1) })),
-        series: [{ type: 'dotline', pts: times.map((y, i) => ({ x: i, y: y })) }], ylabel: 's'
     });
 }
 
@@ -585,25 +580,22 @@ function calculRsa() {
 const JTESTS = {
     cmj: { note: 'Saut vertical avec contre-mouvement, mains aux hanches. Fais 3 essais.', t: ['Meilleur (cm)', 'Moyenne (cm)', 'Variabilité CV (%)'] },
     sj:  { note: 'Saut vertical parti d\'une flexion tenue, sans contre-mouvement. Fais 3 essais.', t: ['Meilleur (cm)', 'Moyenne (cm)', 'Variabilité CV (%)'] },
-    rsi: { note: 'Chute d\'un banc puis rebond le plus haut et le plus bref possible. Garde la même hauteur de chute. Pour chaque essai : hauteur (ou temps de vol) et temps de contact.', t: ['RSI max (m/s)', 'RSI moyen (m/s)', 'Contact moyen (ms)'] },
-    bj:  { note: 'Saut en longueur pieds joints, départ arrêté. Mesure du talon au point d\'appui le plus proche. Fais 3 essais.', t: ['Meilleur (cm)', 'Moyenne (cm)', 'Distance / taille'] }
+    rsi: { note: 'Chute d\'un banc puis rebond le plus haut et le plus bref possible. Garde la même hauteur de chute. Pour chaque essai : hauteur (ou temps de vol) et temps de contact.', t: ['RSI max (m/s)', 'RSI moyen (m/s)', 'Contact moyen (ms)'] }
 };
 function jumpUI() {
-    const t = document.getElementById('jTest').value, dj = t === 'rsi', bj = t === 'bj', mode = document.getElementById('jMode').value;
-    document.getElementById('jModeWrap').style.display = bj ? 'none' : '';
+    const t = document.getElementById('jTest').value, dj = t === 'rsi', mode = document.getElementById('jMode').value;
     document.getElementById('jLegWrap').style.display = dj ? '' : 'none';
     for (let i = 1; i <= 3; i++) {
-        document.getElementById('j' + i + 'a').placeholder = bj ? 'distance cm' : (mode === 'h' ? 'hauteur cm' : 'vol ms');
+        document.getElementById('j' + i + 'a').placeholder = mode === 'h' ? 'hauteur cm' : 'vol ms';
         document.getElementById('j' + i + 'b').style.display = dj ? '' : 'none';
     }
     setText('jNote', JTESTS[t].note);
     for (let i = 0; i < 3; i++) setText('jT' + (i + 1) + 'l', JTESTS[t].t[i]);
-    document.getElementById('jVideo').style.display = bj ? 'none' : '';
 }
 function clearJumpInputs() { ['1a','1b','2a','2b','3a','3b'].forEach(k => { document.getElementById('j' + k).value = ''; }); }
 
 function calculJumps() {
-    const t = document.getElementById('jTest').value, dj = t === 'rsi', bj = t === 'bj', mode = document.getElementById('jMode').value;
+    const t = document.getElementById('jTest').value, dj = t === 'rsi', mode = document.getElementById('jMode').value;
     const m = athMass(), H = athHeight();
     clearIds(['jT1v', 'jT2v', 'jT3v', 'jD1', 'jD2']); setText('jWarn', ''); setLast('jump', t, null);
     const trials = [];
@@ -615,14 +607,7 @@ function calculJumps() {
     }
     if (!trials.length) return;
     const w = [];
-    if (bj) {
-        const d = trials.map(x => x.a), s = trialStats(d);
-        setText('jT1v', fmt(s.best, 0)); setText('jT2v', fmt(s.mean, 0)); setText('jT3v', H > 0 ? fmt(s.best / H, 2) : '-');
-        setText('jD1', 'Essais valides : ' + s.n + ' · variabilité (CV) : ' + (isFinite(s.cv) ? fmt(s.cv, 1) + ' %' : '-'));
-        if (!(H > 0)) setText('jD2', 'Renseigne la taille de l\'athlète pour le ratio distance / taille.');
-        setLast('jump', 'bj', { Dist: s.best, Moy: s.mean, Ratio: H > 0 ? s.best / H : NaN });
-        if (d.some(x => x < 80 || x > 400)) w.push('Distance hors plage habituelle : vérifie l\'unité (cm).');
-    } else {
+    {
         const hs = trials.map(x => mode === 'h' ? x.a : jumpHeightFromFlight(x.a));
         if (hs.some(h => h > 90)) w.push('Hauteur très élevée : vérifie l\'unité (cm ou ms).');
         if (dj) {
@@ -647,227 +632,6 @@ function calculJumps() {
     setText('jWarn', w.join(' '));
 }
 
-/* ---------- Force ---------- */
-function calculForce() {
-    setText('rmWarn', ''); setLast('rm', 'rm', null);
-    const w = val('rmLoad'), reps = val('rmReps');
-    if (isNaN(w) || isNaN(reps) || w <= 0 || reps < 1 || reps > 15 || reps !== Math.round(reps)) {
-        clearIds(['rmMean', 'rmEpley', 'rmBrz', 'rmLom']); setText('rmTable', '-');
-        if (!isNaN(reps) && (reps > 15 || reps < 1 || reps !== Math.round(reps))) setText('rmWarn', 'Répétitions : entier entre 1 et 15.');
-    } else {
-        const r = rmCalc(w, reps);
-        setText('rmMean', fmt(r.mean, 1)); setText('rmEpley', fmt(r.epley, 1)); setText('rmBrz', fmt(r.brzycki, 1)); setText('rmLom', fmt(r.lombardi, 1));
-        setText('rmTable', [95, 90, 85, 80, 75, 70, 60].map(p => p + ' % : ' + fmt(r.mean * p / 100, 1) + ' kg').join(' · '));
-        setLast('rm', 'rm', { Moy: r.mean, Epley: r.epley, Brzycki: r.brzycki });
-        if (reps > 10) setText('rmWarn', 'Au-delà de 10 répétitions, l\'estimation est peu fiable ; privilégie une série de 2 à 6 répétitions.');
-    }
-    setText('asymWarn', ''); setLast('asym', 'asym', null);
-    const a = val('asymL'), b = val('asymR');
-    if (isNaN(a) || isNaN(b) || a <= 0 || b <= 0) clearIds(['asymVal', 'asymWeak', 'asymLsi']);
-    else {
-        const r = asymCalc(a, b);
-        setText('asymVal', fmt(r.asym, 1)); setText('asymWeak', r.weaker); setText('asymLsi', fmt(r.lsi, 1));
-        setLast('asym', 'asym', { Asym: r.asym, LSI: r.lsi });
-    }
-}
-
-function calcAll() { updateAthSum(); calculFV(); calculRsa(); calculJumps(); calculForce(); }
-
-/* ---------- Stockage local ---------- */
-function lsGet(key, def) { try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : def; } catch (e) { return def; } }
-function lsSet(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch (e) { return false; } }
-function flash(id, msg) { setText(id, msg); setTimeout(() => setText(id, ''), 3000); }
-function downloadBlob(blob, name) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-/* ---------- Athlète ---------- */
-function athName() { return document.getElementById('pNom').value.trim() || 'Sans nom'; }
-function updateAthSum() {
-    const n = document.getElementById('pNom').value.trim(), m = val('pMasse'), h = val('pTaille');
-    const parts = [n || 'Athlète à renseigner'];
-    if (m > 0) parts.push(m + ' kg');
-    if (h > 0) parts.push(h + ' cm');
-    setText('athSum', parts.join(' · '));
-}
-function refreshAthLists() {
-    const ath = lsGet('perf_athletes', {});
-    document.getElementById('athList').innerHTML = Object.keys(ath).map(n => '<option value="' + esc(n) + '"></option>').join('');
-    renderHistory(true);
-}
-
-/* ---------- Historique ---------- */
-const TESTS = {
-    fv:   { label: 'Profil F-V', m: { V0: ['V0 (m/s)', 2], F0: ['F0 (N/kg)', 2], Pmax: ['Pmax (W/kg)', 1], RFmax: ['RFmax (%)', 1], DRF: ['DRF', 2] } },
-    rsa:  { label: 'Sprints répétés', m: { Sdec: ['Sdec (%)', 2], Total: ['Total (s)', 2], Meilleur: ['Meilleur (s)', 2], Pmax: ['P max (W)', 0], Pmoy: ['P moy (W)', 0], FI: ['Fatigue (W/s)', 2] } },
-    cmj:  { label: 'CMJ', m: { H: ['Hauteur max (cm)', 1], Hmoy: ['Moyenne (cm)', 1], CV: ['CV (%)', 1], Ppic: ['P pic (W)', 0], V: ['Vitesse (m/s)', 2] } },
-    sj:   { label: 'Squat jump', m: { H: ['Hauteur max (cm)', 1], Hmoy: ['Moyenne (cm)', 1], CV: ['CV (%)', 1], Ppic: ['P pic (W)', 0], V: ['Vitesse (m/s)', 2] } },
-    rsi:  { label: 'Drop jump (RSI)', m: { RSI: ['RSI max (m/s)', 2], RSImoy: ['RSI moyen (m/s)', 2], Contact: ['Contact (ms)', 0], H: ['Hauteur (cm)', 1], Leg: ['Appui (0 = 2 jambes, 1 = D, 2 = G)', 0] } },
-    bj:   { label: 'Saut en longueur sans élan', m: { Dist: ['Distance max (cm)', 0], Moy: ['Moyenne (cm)', 0], Ratio: ['Dist./taille', 2] } },
-    rm:   { label: '1RM estimé', m: { Moy: ['1RM moy. (kg)', 1], Epley: ['Epley (kg)', 1], Brzycki: ['Brzycki (kg)', 1] } },
-    asym: { label: 'Asymétrie G/D', m: { Asym: ['Asymétrie (%)', 1], LSI: ['LSI (%)', 1] } },
-    rast: { label: 'RAST (ancien)', m: { Pmax: ['P max (W)', 0], Pmoy: ['P moy (W)', 0], FI: ['Fatigue (W/s)', 2], Baisse: ['Baisse (%)', 1] } },
-    rsimod: { label: 'RSImod (ancien)', m: { RSImod: ['RSImod (m/s)', 2], H: ['Hauteur (cm)', 1], Tdec: ['Décollage (ms)', 0] } },
-    eur:  { label: 'EUR CMJ/SJ (ancien)', m: { EUR: ['EUR', 2], Elast: ['Élasticité (%)', 1] } }
-};
-const ACTIVE_TESTS = ['fv', 'rsa', 'cmj', 'sj', 'rsi', 'bj', 'rm', 'asym'];
-
-function saveResult(key) {
-    const cur = LAST[key];
-    if (!cur) { flash('saved-' + key, 'Rien à enregistrer'); return; }
-    const v = {};
-    Object.keys(cur.v).forEach(k => { if (cur.v[k] != null && isFinite(cur.v[k])) v[k] = cur.v[k]; });
-    const hist = lsGet('perf_history', []);
-    hist.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), ts: new Date().toISOString(),
-                athlete: athName(), test: cur.test, src: 'saisie', v: v });
-    if (lsSet('perf_history', hist)) { flash('saved-' + key, 'Enregistré ✓'); renderHistory(true); }
-    else flash('saved-' + key, 'Sauvegarde impossible dans ce navigateur');
-}
-
-function fillSelect(id, opts, keep) {
-    const el = document.getElementById(id), prev = el.value;
-    el.innerHTML = opts.map(o => '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>').join('');
-    if (keep && opts.some(o => o[0] === prev)) el.value = prev;
-}
-
-function renderHistory(rebuildAthletes) {
-    const hist = lsGet('perf_history', []);
-    if (rebuildAthletes) {
-        const names = Array.from(new Set(hist.map(e => e.athlete).concat([athName()]))).sort();
-        const elA = document.getElementById('hAth'), prevA = elA.value;
-        fillSelect('hAth', names.map(n => [n, n]), false);
-        elA.value = names.indexOf(prevA) >= 0 && prevA !== athName() ? prevA : athName();
-    }
-    const ath = document.getElementById('hAth').value;
-    const have = new Set(hist.filter(e => e.athlete === ath).map(e => e.test));
-    fillSelect('hTest', Object.keys(TESTS).filter(k => ACTIVE_TESTS.indexOf(k) >= 0 || have.has(k)).map(k => [k, TESTS[k].label]), true);
-    const test = document.getElementById('hTest').value || 'fv';
-    const metrics = TESTS[test].m, mk = Object.keys(metrics);
-    const elM = document.getElementById('hMetric'), prevM = elM.value;
-    fillSelect('hMetric', mk.map(k => [k, metrics[k][0]]), false);
-    elM.value = mk.indexOf(prevM) >= 0 ? prevM : mk[0];
-    const metric = elM.value;
-    const rows = hist.filter(e => e.test === test && e.athlete === ath).sort((a, b) => a.ts < b.ts ? -1 : 1);
-    setText('histoWho', ath + ' · ' + TESTS[test].label + ' (' + rows.length + ' enregistrement' + (rows.length > 1 ? 's' : '') + ')');
-    let html = '<tr><th>Date</th>' + mk.map(k => '<th>' + esc(metrics[k][0]) + '</th>').join('') + '<th>Δ</th><th></th></tr>';
-    let prev = null;
-    rows.forEach(e => {
-        const x = e.v[metric];
-        let delta = '-';
-        if (prev != null && x != null && isFinite(x) && prev !== 0) { const d = (x - prev) / Math.abs(prev) * 100; delta = (d >= 0 ? '+' : '') + d.toFixed(1) + ' %'; }
-        if (x != null && isFinite(x)) prev = x;
-        html += '<tr><td>' + esc(e.ts.slice(0, 10)) + (e.src === 'vidéo' ? ' 🎥' : '') + '</td>' +
-            mk.map(k => '<td>' + fmt(e.v[k], metrics[k][1]) + '</td>').join('') + '<td>' + delta + '</td>' +
-            '<td><button class="btn danger" style="padding:2px 8px;min-height:30px" data-del="' + esc(e.id) + '">✕</button></td></tr>';
-    });
-    document.getElementById('hTable').innerHTML = rows.length ? html : '';
-    const pts = rows.map((e, i) => ({ x: i, y: e.v[metric], d: e.ts.slice(5, 10) })).filter(p => p.y != null && isFinite(p.y));
-    if (pts.length >= 2) {
-        const rg = padRange(pts.map(p => p.y)), step = Math.ceil(pts.length / 5);
-        showChart('hChart', metrics[metric][0] + ' au fil du temps', {
-            xmin: -0.5, xmax: pts.length - 0.5, ymin: rg[0], ymax: rg[1],
-            xticks: pts.filter((_, i) => i % step === 0).map(p => ({ x: p.x, label: p.d })),
-            series: [{ type: 'dotline', pts: pts }]
-        });
-    } else showChart('hChart', '', null);
-}
-
-function exportCsv() {
-    const hist = lsGet('perf_history', []);
-    if (!hist.length) { flash('hMsg', 'Aucune donnée'); return; }
-    const lines = ['date;athlete;test;source;indicateur;valeur'];
-    hist.slice().sort((a, b) => a.ts < b.ts ? -1 : 1).forEach(e => {
-        Object.keys(e.v).forEach(k => {
-            if (e.v[k] == null || !isFinite(e.v[k])) return;
-            const name = TESTS[e.test] && TESTS[e.test].m[k] ? TESTS[e.test].m[k][0] : k;
-            lines.push([e.ts.slice(0, 16).replace('T', ' '), e.athlete, TESTS[e.test] ? TESTS[e.test].label : e.test, e.src || '', name,
-                        String(Math.round(e.v[k] * 1000) / 1000).replace('.', ',')].map(s => '"' + String(s).replace(/"/g, '""') + '"').join(';'));
-        });
-    });
-    downloadBlob(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'tests_performance.csv');
-}
-
-/* ---------- Passerelle vers le tableau Excel de suivi (feuille « Suivi », lignes 1 à 18) ---------- */
-function localDay(ts) { const d = new Date(ts), z = n => (n < 10 ? '0' : '') + n; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
-function xlColumn(day, ath) {
-    const hist = lsGet('perf_history', []).filter(e => e.athlete === ath && localDay(e.ts) === day);
-    const best = (arr, k) => { let b = null; arr.forEach(e => { const x = e.v[k]; if (x != null && isFinite(x) && (b == null || x > b.x)) b = { x: x, e: e }; }); return b; };
-    const of = t => hist.filter(e => e.test === t);
-    const rsi = of('rsi'), leg = l => rsi.filter(e => (e.v.Leg || 0) === l);
-    const sj = best(of('sj'), 'H'), cmj = best(of('cmj'), 'H');
-    const r2 = best(leg(0), 'RSI'), rd = best(leg(1), 'RSI'), rg = best(leg(2), 'RSI');
-    const c = (x, d) => (x == null ? '' : (Math.round(x * Math.pow(10, d)) / Math.pow(10, d)).toString().replace('.', ','));
-    const rows = new Array(18).fill('');
-    const [y, m, d] = day.split('-'); rows[0] = d + '/' + m + '/' + y;
-    rows[9] = sj ? c(sj.x, 1) : '';
-    rows[10] = cmj ? c(cmj.x, 1) : '';
-    rows[13] = r2 ? c(r2.x, 2) : '';
-    rows[14] = r2 && r2.e.v.Contact != null ? c(r2.e.v.Contact / 1000, 3) : '';
-    rows[15] = r2 && r2.e.v.H != null ? c(r2.e.v.H, 1) : '';
-    rows[16] = rd ? c(rd.x, 2) : '';
-    rows[17] = rg ? c(rg.x, 2) : '';
-    const names = ['Date', 'Phase (contexte)', '', '', '', '', '', '', '', 'Squat jump (cm)', 'CMJ (cm)', '(ratio : formule Excel)', '', 'RSI', 'Temps de contact (s)', 'Hauteur (cm)', 'RSI droit', 'RSI gauche'];
-    const prev = names.map((n, i) => ({ n: n, v: rows[i] })).filter(o => o.n && o.v !== '' ).map(o => o.n + ' : ' + o.v).join('\n');
-    return { text: rows.join('\n'), preview: prev, count: rows.slice(1).filter(x => x !== '').length };
-}
-function xlRefresh() {
-    const day = document.getElementById('xDate').value, ath = document.getElementById('hAth').value;
-    if (!day) { setText('xPrev', '-'); return null; }
-    const r = xlColumn(day, ath);
-    setText('xPrev', r.count ? r.preview : 'Aucun saut enregistré ce jour-là pour ' + ath + '. Enregistre d\'abord tes résultats dans l\'onglet Sauts.');
-    return r;
-}
-function xlCopy() {
-    const r = xlRefresh();
-    if (!r || !r.count) { flash('xMsg', 'Rien à copier'); return; }
-    const done = () => flash('xMsg', 'Copié ✓ : colle dans Excel (Collage spécial › Blancs non compris)');
-    const fallback = () => {
-        const ta = document.createElement('textarea'); ta.value = r.text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-        document.body.appendChild(ta); ta.focus(); ta.select();
-        let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
-        ta.remove(); if (ok) done(); else flash('xMsg', 'Copie impossible : recopie le texte affiché à la main');
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(r.text).then(done, fallback); else fallback();
-}
-function xlInitDate() {
-    const el = document.getElementById('xDate'), ath = document.getElementById('hAth').value;
-    const days = lsGet('perf_history', []).filter(e => e.athlete === ath && (e.test === 'cmj' || e.test === 'sj' || e.test === 'rsi')).map(e => localDay(e.ts)).sort();
-    el.value = days.length ? days[days.length - 1] : localDay(new Date().toISOString());
-    xlRefresh();
-}
-function exportBackup() {
-    const data = { app: 'perf-tests', version: 1, date: new Date().toISOString(), athletes: lsGet('perf_athletes', {}), history: lsGet('perf_history', []) };
-    downloadBlob(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'sauvegarde_perf_tests.json');
-}
-function importBackup(file) {
-    const rd = new FileReader();
-    rd.onload = () => {
-        try {
-            const d = JSON.parse(rd.result);
-            if (!d || d.app !== 'perf-tests' || !Array.isArray(d.history)) throw new Error('format');
-            const hist = lsGet('perf_history', []), ids = new Set(hist.map(e => e.id));
-            let added = 0;
-            d.history.forEach(e => {
-                if (e && typeof e.id === 'string' && typeof e.ts === 'string' && typeof e.athlete === 'string' && typeof e.test === 'string' && e.v && typeof e.v === 'object' && !ids.has(e.id)) {
-                    hist.push({ id: e.id, ts: e.ts, athlete: e.athlete, test: e.test, src: typeof e.src === 'string' ? e.src : '', v: e.v });
-                    ids.add(e.id); added++;
-                }
-            });
-            const ath = lsGet('perf_athletes', {});
-            if (d.athletes && typeof d.athletes === 'object') Object.keys(d.athletes).forEach(n => {
-                const a = d.athletes[n];
-                if (a && !ath[n]) ath[n] = { masse: String(a.masse == null ? '' : a.masse), taille: String(a.taille == null ? '' : a.taille) };
-            });
-            lsSet('perf_history', hist); lsSet('perf_athletes', ath);
-            refreshAthLists();
-            flash('hMsg', added + ' enregistrement(s) ajouté(s)');
-        } catch (e) { flash('hMsg', 'Fichier de sauvegarde non reconnu'); }
-    };
-    rd.readAsText(file);
-}
 
 /* ---------- Vidéo ---------- */
 const VID = { frame: 0, n: 0, marks: new Array(10).fill(null), url: null, raf: null, result: null };
@@ -924,12 +688,17 @@ function vidRecount() {
     document.getElementById('vidSlider').max = Math.max(0, VID.n - 1);
     vidSeek(Math.min(VID.frame, Math.max(0, VID.n - 1)));
 }
+function camSummary() {
+    const c = capFps(), f = fileFps();
+    setText('camSum', 'Caméra : ' + (isFinite(c) ? c : '?') + ' img/s' + (document.getElementById('vidSlow').checked && isFinite(f) ? ' · fichier lu à ' + f : ''));
+}
 function vidRenderMarks() {
+    camSummary();
     const labs = vidLabels(), fps = fileFps();
-    let html = '';
+    let html = '', nextIdx = labs.findIndex((_, i) => VID.marks[i] == null);
     labs.forEach((lab, i) => {
         const f = VID.marks[i];
-        html += '<div class="markrow"><button class="btn" data-mark="' + i + '">Marquer</button>' +
+        html += '<div class="markrow"><button class="btn' + (i === nextIdx ? '' : ' sec') + '" data-mark="' + i + '">Marquer</button>' +
                 '<span class="t">' + (i + 1) + '. ' + esc(lab) + ' : ' + (f == null ? '-' : 'image ' + f + (isFinite(fps) ? ' (' + (f / fps).toFixed(3) + ' s)' : '')) + '</span>' +
                 '<button class="btn sec" data-goto="' + i + '"' + (f == null ? ' disabled' : '') + '>Aller</button>' +
                 '<button class="btn danger" data-clear="' + i + '"' + (f == null ? ' disabled' : '') + '>✕</button></div>';
@@ -1002,7 +771,6 @@ function useVideoResult() {
             document.getElementById('fvD' + i).value = p ? p.d : '';
             document.getElementById('fvT' + i).value = p ? p.t.toFixed(3) : '';
         }
-        document.getElementById('sprintTest').value = 'fv'; sprintTestChanged();
         switchTab('sprint'); calculFV();
     } else {
         const jt = document.getElementById('jTest'), jm = document.getElementById('jMode');
@@ -1052,86 +820,653 @@ function vidPlayToggle() {
     } else { v.pause(); setText('vidPlay', 'Lecture ralentie'); }
 }
 
-/* ---------- Initialisation ---------- */
-function buildInputs() {
+
+/* =====================================================================
+   DONNÉES DU TABLEAU DE BORD
+   ===================================================================== */
+const GROUPS = [
+    { id: 'sprint', label: 'Sprint' },
+    { id: 'react',  label: 'Réactivité' },
+    { id: 'vert',   label: 'Sauts verticaux' },
+    { id: 'horiz',  label: 'Sauts horizontaux' },
+    { id: 'force',  label: 'Force' },
+    { id: 'corps',  label: 'Corps' },
+    { id: 'fv',     label: 'Profil force-vitesse' }
+];
+/* k = libellé exact de la feuille Excel ; x = numéro de ligne Excel ; b = sens de progression (max, min, none) ; d = décimales */
+const ROWS = [
+    { k: '10 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 20 },
+    { k: '30 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 21 },
+    { k: '30 m lancé', u: 's', g: 'sprint', b: 'min', d: 2, x: 22 },
+    { k: 'Vitesse sur le 30 m lancé', n: 'Vitesse 30 m lancé', u: 'km/h', g: 'sprint', b: 'max', d: 1, x: 23 },
+    { k: '35 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 26 },
+    { k: '60 m', u: 's', g: 'sprint', b: 'min', d: 2, x: 24 },
+    { k: '100 m', u: 's', g: 'sprint', b: 'min', d: 2, x: 25 },
+    { k: 'RSI', u: 'm/s', g: 'react', b: 'max', d: 2, x: 14 },
+    { k: 'Temps de contact', u: 's', g: 'react', b: 'min', d: 3, x: 15 },
+    { k: 'Hauteur', n: 'Hauteur (drop jump)', u: 'cm', g: 'react', b: 'max', d: 1, x: 16 },
+    { k: 'RSI droit', u: 'm/s', g: 'react', b: 'max', d: 2, x: 17 },
+    { k: 'RSI gauche', u: 'm/s', g: 'react', b: 'max', d: 2, x: 18 },
+    { k: 'Squat jump', u: 'cm', g: 'vert', b: 'max', d: 1, x: 10 },
+    { k: 'CMJ', u: 'cm', g: 'vert', b: 'max', d: 1, x: 11 },
+    { k: 'Ratio CMJ / SJ', u: '', g: 'vert', b: 'max', d: 2, x: 12, der: c => div(c('CMJ'), c('Squat jump')) },
+    { k: 'Broad jump', u: 'm', g: 'horiz', b: 'max', d: 2, x: 4 },
+    { k: 'Single-leg BJ', u: 'm', g: 'horiz', b: 'max', d: 2, x: 5 },
+    { k: 'Ratio SLBJ / BJ', u: '', g: 'horiz', b: 'max', d: 2, x: 6, der: c => div(c('Single-leg BJ'), c('Broad jump')) },
+    { k: 'Hop BJ', u: 'm', g: 'horiz', b: 'max', d: 2, x: 7 },
+    { k: 'Hop SLBJ', u: 'm', g: 'horiz', b: 'max', d: 2, x: 8 },
+    { k: 'Bulgarian split squat - charge (6 reps)', n: 'Bulgarian split squat', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 28 },
+    { k: 'Bulgarian split squat - % poids de corps', n: 'Bulgarian · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 29, der: c => pcw(c('Bulgarian split squat - charge (6 reps)'), c) },
+    { k: 'SL RDL - charge (6 reps)', n: 'SL RDL', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 30 },
+    { k: 'SL RDL - % poids de corps', n: 'SL RDL · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 31, der: c => pcw(c('SL RDL - charge (6 reps)'), c) },
+    { k: 'SL Extension mollet - charge (10 reps)', n: 'Extension mollet unilatérale', sub: '10 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 32 },
+    { k: 'Nordic - angle atteint', n: 'Nordic · angle atteint', u: '°', g: 'force', b: 'max', d: 0, x: 33 },
+    { k: 'Poids de corps', u: 'kg', g: 'corps', b: 'none', d: 1, x: 35 },
+    { k: 'V0', u: 'm/s', g: 'fv', b: 'max', d: 2, x: null },
+    { k: 'F0', u: 'N/kg', g: 'fv', b: 'max', d: 2, x: null },
+    { k: 'Pmax', u: 'W/kg', g: 'fv', b: 'max', d: 1, x: null }
+];
+const XL_ORDER = ['x'];   // lignes Excel de 4 à 35
+let S = { v: {}, phase: {}, rec: {}, custom: [] };   // v[clé][date] = nombre
+
+function div(a, b) { return (a != null && b != null && b > 0) ? a / b : null; }
+function pcw(load, c) { const w = c('Poids de corps'); return (load != null && w != null && w > 0) ? load / w * 100 : null; }
+function allRows() { return ROWS.concat(S.custom || []); }
+function rowOf(k) { return allRows().find(r => r.k === k); }
+function rName(r) { return r.n || r.k; }
+function todayStr() { const d = new Date(), z = n => (n < 10 ? '0' : '') + n; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+function localDay(ts) { const d = new Date(ts), z = n => (n < 10 ? '0' : '') + n; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+function dObj(s) { return new Date(s + 'T12:00:00'); }
+function fDate(s, withYear) { return dObj(s).toLocaleDateString('fr-FR', withYear ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }); }
+function nf(x, d) { return (x == null || !isFinite(x)) ? '-' : x.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+
+function loadS() {
+    const d = lsGet('perf_suivi', null);
+    if (d && d.v) S = { v: d.v || {}, phase: d.phase || {}, rec: d.rec || {}, custom: d.custom || [] };
+    migrateOld();
+}
+function saveS() { return lsSet('perf_suivi', S); }
+function allDates() {
+    const set = new Set(Object.keys(S.phase || {}).filter(d => S.phase[d]));
+    Object.keys(S.v).forEach(k => Object.keys(S.v[k]).forEach(d => set.add(d)));
+    return Array.from(set).sort();
+}
+function rawCell(k, date) { const m = S.v[k]; const x = m ? m[date] : null; return (x != null && isFinite(x)) ? x : null; }
+function weightAt(date) {
+    const m = S.v['Poids de corps']; if (!m) return null;
+    const ds = Object.keys(m).filter(d => d <= date && m[d] != null).sort();
+    return ds.length ? m[ds[ds.length - 1]] : null;
+}
+function cellAt(k, date) {
+    const r = rowOf(k); if (!r) return rawCell(k, date);
+    if (r.der) return r.der(kk => kk === 'Poids de corps' ? weightAt(date) : rawCell(kk, date));
+    return rawCell(k, date);
+}
+function series(k) {
+    const ds = new Set();
+    const r = rowOf(k);
+    if (r && r.der) allDates().forEach(d => ds.add(d)); else Object.keys(S.v[k] || {}).forEach(d => ds.add(d));
+    return Array.from(ds).sort().map(d => ({ date: d, v: cellAt(k, d) })).filter(p => p.v != null && isFinite(p.v));
+}
+function stats(k) {
+    const r = rowOf(k), s = series(k);
+    if (!s.length) return null;
+    const vals = s.map(p => p.v), last = s[s.length - 1], prev = s.length > 1 ? s[s.length - 2] : null, first = s[0];
+    let best = r.b === 'min' ? Math.min(...vals) : Math.max(...vals);
+    const rec = S.rec && S.rec[k];
+    if (rec != null && isFinite(rec) && !r.der) best = r.b === 'min' ? Math.min(best, rec) : Math.max(best, rec);
+    return { s: s, last: last, prev: prev, first: first, best: best, n: s.length,
+             pct: s.length > 1 && first.v !== 0 ? (last.v - first.v) / Math.abs(first.v) * 100 : null,
+             dlast: prev ? last.v - prev.v : null };
+}
+function trend(r, delta) {   // classe visuelle selon le sens de progression
+    if (delta == null || Math.abs(delta) < 1e-9) return 'flat';
+    if (r.b === 'none') return 'flat';
+    const better = r.b === 'min' ? delta < 0 : delta > 0;
+    return better ? 'up' : 'down';
+}
+function setCells(date, obj, onlyBetter) {
+    Object.keys(obj).forEach(k => {
+        const v = obj[k]; if (v == null || !isFinite(v)) return;
+        const r = rowOf(k); if (!S.v[k]) S.v[k] = {};
+        const cur = S.v[k][date];
+        if (onlyBetter && cur != null && r && r.b !== 'none') {
+            if (r.b === 'min' ? v >= cur : v <= cur) return;
+        }
+        S.v[k][date] = v;
+    });
+}
+
+/* ---- migration de l'ancien historique (versions précédentes de l'appli) ---- */
+function migrateHistoryEntries(entries) {
+    entries.forEach(e => {
+        if (!e || !e.ts || !e.v) return;
+        const d = localDay(e.ts), v = e.v;
+        if (e.test === 'cmj' && v.H != null) setCells(d, { 'CMJ': round(v.H, 1) }, true);
+        else if (e.test === 'sj' && v.H != null) setCells(d, { 'Squat jump': round(v.H, 1) }, true);
+        else if (e.test === 'rsi' && v.RSI != null) {
+            const leg = v.Leg || 0;
+            if (leg === 1) setCells(d, { 'RSI droit': round(v.RSI, 2) }, true);
+            else if (leg === 2) setCells(d, { 'RSI gauche': round(v.RSI, 2) }, true);
+            else setCells(d, { 'RSI': round(v.RSI, 2), 'Temps de contact': v.Contact != null ? round(v.Contact / 1000, 3) : null, 'Hauteur': v.H != null ? round(v.H, 1) : null }, true);
+        } else if (e.test === 'fv' && v.V0 != null) setCells(d, { 'V0': round(v.V0, 2), 'F0': round(v.F0, 2), 'Pmax': round(v.Pmax, 1) }, true);
+    });
+}
+function migrateOld() {
+    if (lsGet('perf_migrated', false)) return;
+    const hist = lsGet('perf_history', []);
+    if (hist.length) { migrateHistoryEntries(hist); saveS(); }
+    const ath = lsGet('perf_athletes', {}), names = Object.keys(ath);
+    if (names.length && !lsGet('perf_profile', null)) lsSet('perf_profile', { nom: names[0], masse: ath[names[0]].masse || '', taille: ath[names[0]].taille || '' });
+    lsSet('perf_migrated', true);
+}
+function round(x, d) { const p = Math.pow(10, d); return Math.round(x * p) / p; }
+
+/* =====================================================================
+   PROFIL ATHLÈTE
+   ===================================================================== */
+function athMass() {
+    const m = val('pMasse');
+    if (m > 0) return m;
+    const w = series('Poids de corps'); return w.length ? w[w.length - 1].v : NaN;
+}
+function athHeight() { return val('pTaille'); }
+function loadProfile() {
+    const p = lsGet('perf_profile', {});
+    document.getElementById('pNom').value = p.nom || ''; document.getElementById('pMasse').value = p.masse || ''; document.getElementById('pTaille').value = p.taille || '';
+    whoRefresh();
+}
+function saveProfile() {
+    lsSet('perf_profile', { nom: document.getElementById('pNom').value.trim(), masse: document.getElementById('pMasse').value.trim(), taille: document.getElementById('pTaille').value.trim() });
+    whoRefresh();
+}
+function whoRefresh() {
+    const n = document.getElementById('pNom').value.trim();
+    document.getElementById('whoN').textContent = n || 'Ajouter l\'athlète';
+    document.getElementById('whoI').textContent = n ? n[0].toUpperCase() : '+';
+}
+
+/* =====================================================================
+   NAVIGATION
+   ===================================================================== */
+const TITLES = { dash: 'Tableau de bord', mesurer: 'Mesurer', seance: 'Séance', data: 'Données' };
+let CUR = 'dash';
+function go(id) {
+    CUR = id;
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 's-' + id));
+    document.querySelectorAll('#nav [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === id));
+    setText('scrTitle', TITLES[id]);
+    if (id !== 'mesurer' && VID.url && !vidEl().paused) vidPlayToggle();
+    if (id === 'dash') renderDash();
+    if (id === 'seance') { if (!document.getElementById('sDate').value) document.getElementById('sDate').value = todayStr(); loadForm(); }
+    closeSheet();
+    window.scrollTo({ top: 0 });
+}
+function sub(id) {
+    document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('active', b.dataset.sub === id));
+    ['video', 'sauts', 'sprint'].forEach(p => document.getElementById(p).classList.toggle('active', p === id));
+    if (id !== 'video' && VID.url && !vidEl().paused) vidPlayToggle();
+}
+function switchTab(id) {   // compatibilité avec le code vidéo
+    if (id === 'video' || id === 'sauts' || id === 'sprint') { go('mesurer'); sub(id); }
+    else go(id);
+}
+let toastTimer = null;
+function toast(msg, label, fn) {
+    const t = document.getElementById('toast'), b = document.getElementById('toastB');
+    setText('toastT', msg);
+    b.style.display = label ? '' : 'none'; b.textContent = label || ''; b.onclick = () => { t.classList.remove('show'); if (fn) fn(); };
+    t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), label ? 6000 : 2800);
+}
+
+/* =====================================================================
+   TABLEAU DE BORD
+   ===================================================================== */
+let FILTER = 'all';
+function sparkSvg(pts, trendCls) {
+    const v = pts.slice(-10).map(p => p.v);
+    if (v.length < 2) return '<svg class="spark" viewBox="0 0 100 34"><circle cx="50" cy="17" r="3" style="fill:var(--acc)"/></svg>';
+    const lo = Math.min(...v), hi = Math.max(...v), sp = (hi - lo) || 1;
+    const X = i => 3 + i / (v.length - 1) * 94, Y = y => 30 - (y - lo) / sp * 26;
+    const path = v.map((y, i) => X(i).toFixed(1) + ',' + Y(y).toFixed(1)).join(' ');
+    return '<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none"><polyline points="' + path + '" fill="none" style="stroke:var(--mute)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
+           '<circle cx="' + X(v.length - 1).toFixed(1) + '" cy="' + Y(v[v.length - 1]).toFixed(1) + '" r="3.2" style="fill:var(--acc)"/></svg>';
+}
+function cardHtml(r) {
+    const st = stats(r.k); if (!st) return '';
+    const cls = trend(r, st.pct == null ? null : st.pct);
+    let chip;
+    if (st.pct == null) chip = '<span class="chip flat">1ʳᵉ mesure <i>' + fDate(st.last.date) + '</i></span>';
+    else chip = '<span class="chip ' + cls + '">' + (st.pct > 0 ? '▲' : st.pct < 0 ? '▼' : '■') + ' ' + (st.pct > 0 ? '+' : '') + nf(st.pct, Math.abs(st.pct) < 10 ? 1 : 0) + ' % <i>depuis le début</i></span>';
+    return '<button class="mcard" data-k="' + esc(r.k) + '"><span class="mc-l">' + esc(rName(r)) + (r.sub ? ' · ' + esc(r.sub) : '') + '</span>' +
+        '<span class="mc-v"><b>' + nf(st.last.v, r.d) + '</b><small>' + esc(r.u) + '</small></span>' + chip +
+        sparkSvg(st.s, cls) +
+        '<span class="mc-f">Meilleur ' + nf(st.best, r.d) + ' ' + esc(r.u) + ' · ' + st.n + ' mesure' + (st.n > 1 ? 's' : '') + '</span></button>';
+}
+function currentPhase() {
+    const ds = Object.keys(S.phase).filter(d => S.phase[d]).sort();
+    return ds.length ? { d: ds[ds.length - 1], t: S.phase[ds[ds.length - 1]] } : null;
+}
+function symmetryHtml() {
+    const dates = allDates().filter(d => rawCell('RSI droit', d) != null && rawCell('RSI gauche', d) != null);
+    if (!dates.length) return '';
+    const d = dates[dates.length - 1], a = rawCell('RSI droit', d), b = rawCell('RSI gauche', d), hi = Math.max(a, b);
+    const gap = (hi - Math.min(a, b)) / hi * 100, weak = a < b ? 'droite' : (b < a ? 'gauche' : null), ok = gap <= 10;
+    return '<div class="card watch"><div class="eyebrow">À surveiller · symétrie du RSI · ' + fDate(d) + '</div>' +
+        '<div class="sym-row"><span>Droite</span><div class="sym-bar"><i style="width:' + (a / hi * 100) + '%"></i></div><span>' + nf(a, 2) + '</span></div>' +
+        '<div class="sym-row"><span>Gauche</span><div class="sym-bar"><i style="width:' + (b / hi * 100) + '%"></i></div><span>' + nf(b, 2) + '</span></div>' +
+        '<div class="sym-verdict" style="color:var(--' + (ok ? 'good' : 'warn') + ')">Écart de ' + nf(gap, 0) + ' %' + (ok ? ' : dans le repère de 10 %.' : (weak ? ' : jambe ' + weak + ' en retrait (repère : 10 %).' : '.')) + '</div></div>';
+}
+function renderDash() {
+    const el = document.getElementById('dashBody'), dates = allDates();
+    if (!dates.length) {
+        el.innerHTML = '<div class="card empty"><h2>Ton tableau de bord est vide</h2><p class="note">Importe ton fichier Excel pour retrouver tout ton historique, ou ajoute ta première séance.</p>' +
+            '<div class="btnrow"><button class="btn" data-go="data">Importer mon Excel</button><button class="btn sec" data-go="seance">Ajouter une séance</button></div></div>';
+        return;
+    }
+    const last = dates[dates.length - 1], ph = currentPhase();
+    let html = '<div class="hero"><div class="big">Dernière séance : ' + fDate(last, true) + '</div><div class="sub">' + dates.length + ' séance' + (dates.length > 1 ? 's' : '') + ' depuis le ' + fDate(dates[0], true) + '</div>' +
+        (ph ? '<span class="phase">Phase : <b>' + esc(ph.t) + '</b> · depuis le ' + fDate(ph.d) + '</span>' : '') + '</div>';
+    const groups = GROUPS.map(g => ({ g: g, rows: allRows().filter(r => r.g === g.id && series(r.k).length) })).filter(x => x.rows.length);
+    const extra = (S.custom || []).map(r => r.g).filter((g, i, a) => a.indexOf(g) === i && !GROUPS.some(x => x.id === g));
+    html += '<div class="chips" id="chips"><button data-f="all" class="' + (FILTER === 'all' ? 'active' : '') + '">Tout</button>' +
+        groups.map(x => '<button data-f="' + x.g.id + '" class="' + (FILTER === x.g.id ? 'active' : '') + '">' + esc(x.g.label) + '</button>').join('') + '</div>';
+    if (FILTER === 'all') html += symmetryHtml();
+    groups.forEach(x => {
+        if (FILTER !== 'all' && FILTER !== x.g.id) return;
+        html += '<div class="group-h"><span class="eyebrow">' + esc(x.g.label) + '</span></div><div class="grid">' + x.rows.map(cardHtml).join('') + '</div>';
+    });
+    el.innerHTML = html;
+}
+
+/* ---- fiche détail ---- */
+function niceTicks(min, max, n) {
+    const span = (max - min) || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const norm = step0 / mag, step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+    const out = [];
+    for (let v = Math.floor(min / step) * step; v <= max + step * 0.001; v += step) out.push(+v.toFixed(10));
+    return out;
+}
+function padRange(vals) {
+    const lo = Math.min(...vals), hi = Math.max(...vals), d = (hi - lo) || Math.abs(hi) * 0.1 || 1;
+    return [lo - d * 0.3, hi + d * 0.3];
+}
+/* graphique générique (profil F-V) */
+function svgChart(o) {
+    const W = 440, H = 210, l = 46, r = 12, t = 10, b = 38, pw = W - l - r, ph = H - t - b;
+    const yt = niceTicks(o.ymin, o.ymax, 4);
+    const ymin = Math.min(o.ymin, yt[0]), ymax = Math.max(o.ymax, yt[yt.length - 1]);
+    const X = x => l + (x - o.xmin) / ((o.xmax - o.xmin) || 1) * pw;
+    const Y = y => t + ph - (y - ymin) / ((ymax - ymin) || 1) * ph;
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.title || '') + '" font-size="10" style="font-family:inherit">';
+    yt.forEach(v => { s += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" style="stroke:var(--line)"/><text x="' + (l - 4) + '" y="' + (Y(v) + 3) + '" text-anchor="end" style="fill:var(--mute)">' + +v.toPrecision(4) + '</text>'; });
+    (o.xticks || []).forEach(tk => { s += '<text x="' + X(tk.x) + '" y="' + (t + ph + 13) + '" text-anchor="middle" style="fill:var(--mute)">' + esc(tk.label) + '</text>'; });
+    s += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + (t + ph) + '" y2="' + (t + ph) + '" style="stroke:var(--mute)"/><line x1="' + l + '" x2="' + l + '" y1="' + t + '" y2="' + (t + ph) + '" style="stroke:var(--mute)"/>';
+    o.series.forEach(se => {
+        const c = se.color || 'var(--acc)';
+        if (se.type === 'line') s += '<polyline fill="none" style="stroke:' + c + '" stroke-width="2" points="' + se.pts.map(p => X(p.x).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/>';
+        if (se.type === 'dots') se.pts.forEach(p => { s += '<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="3" style="fill:' + c + '"/>'; });
+    });
+    if (o.xlabel) s += '<text x="' + (l + pw / 2) + '" y="' + (H - 4) + '" text-anchor="middle" style="fill:var(--mute)">' + esc(o.xlabel) + '</text>';
+    if (o.ylabel) s += '<text transform="translate(11 ' + (t + ph / 2) + ') rotate(-90)" text-anchor="middle" style="fill:var(--mute)">' + esc(o.ylabel) + '</text>';
+    return s + '</svg>';
+}
+function showChart(id, title, o) {
+    const el = document.getElementById(id);
+    el.innerHTML = o ? '<p class="ct">' + esc(title) + '</p>' + svgChart(o) : '';
+}
+/* courbe d'évolution */
+function evoChart(r, st, k) {
+    const pts = st.s.map(p => ({ t: dObj(p.date).getTime(), y: p.v, date: p.date }));
+    const W = 640, H = 290, l = 46, rr = 16, t = 26, b = 30, pw = W - l - rr, ph = H - t - b;
+    let t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    const phases = Object.keys(S.phase).filter(d => S.phase[d]).sort().map(d => ({ t: dObj(d).getTime(), d: d, label: S.phase[d] }));
+    phases.forEach(p => { if (p.t < t0) t0 = p.t; });
+    const pad = Math.max((t1 - t0) * 0.04, 2 * 86400000); t0 -= pad; t1 += pad;
+    const yv = pts.map(p => p.y).concat([st.best]);
+    const rg = padRange(yv), yt = niceTicks(rg[0], rg[1], 4), ymin = Math.min(rg[0], yt[0]), ymax = Math.max(rg[1], yt[yt.length - 1]);
+    const X = x => l + (x - t0) / (t1 - t0) * pw, Y = y => t + ph - (y - ymin) / ((ymax - ymin) || 1) * ph;
+    let s = '<svg id="evo" viewBox="0 0 ' + W + ' ' + H + '" font-size="11" style="font-family:inherit;touch-action:pan-y">';
+    yt.forEach(v => { s += '<line x1="' + l + '" x2="' + (W - rr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" style="stroke:var(--line)"/><text x="' + (l - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" style="fill:var(--mute)">' + nf(v, r.d > 1 ? 2 : r.d) + '</text>'; });
+    const nt = Math.min(5, Math.max(2, Math.floor(pw / 110)));
+    for (let i = 0; i <= nt; i++) { const tt = t0 + (t1 - t0) * i / nt; s += '<text x="' + X(tt) + '" y="' + (H - 8) + '" text-anchor="' + (i === 0 ? 'start' : i === nt ? 'end' : 'middle') + '" style="fill:var(--mute)">' + new Date(tt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + '</text>'; }
+    phases.forEach((p, i) => {
+        if (i > 0 && phases[i - 1].label === p.label) return;
+        const x = X(p.t);
+        s += '<line x1="' + x + '" x2="' + x + '" y1="' + (t - 6) + '" y2="' + (t + ph) + '" stroke-dasharray="3 4" style="stroke:var(--mute)"/>' +
+             '<text x="' + (x > W - 110 ? x - 4 : x + 4) + '" y="' + (t - 4) + '" text-anchor="' + (x > W - 110 ? 'end' : 'start') + '" style="fill:var(--mute)" font-size="10" font-weight="700">' + esc(p.label.length > 20 ? p.label.slice(0, 19) + '…' : p.label) + '</text>';
+    });
+    s += '<line x1="' + l + '" x2="' + (W - rr) + '" y1="' + Y(st.best) + '" y2="' + Y(st.best) + '" stroke-dasharray="6 5" style="stroke:var(--good)" stroke-width="1.4"/><text x="' + (l + 6) + '" y="' + (Y(st.best) - 5) + '" style="fill:var(--good)" font-size="10" font-weight="800">MEILLEUR</text>';
+    s += '<polyline fill="none" style="stroke:var(--ink)" stroke-width="2.2" stroke-linejoin="round" points="' + pts.map(p => X(p.t).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/>';
+    pts.forEach((p, i) => { s += '<circle data-i="' + i + '" cx="' + X(p.t).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + (i === pts.length - 1 ? 6 : 4) + '" style="fill:' + (i === pts.length - 1 ? 'var(--acc)' : 'var(--card)') + ';stroke:var(--ink)" stroke-width="2"/>'; });
+    s += '<rect id="evoHit" x="' + l + '" y="0" width="' + pw + '" height="' + H + '" fill="transparent"/></svg>';
+    return { svg: s, pts: pts, X: X, W: W };
+}
+function openSheet(k) {
+    const r = rowOf(k), st = r && stats(k); if (!st) return;
+    const ev = evoChart(r, st, k);
+    const phaseOf = d => { const ds = Object.keys(S.phase).filter(x => S.phase[x] && x <= d).sort(); return ds.length ? S.phase[ds[ds.length - 1]] : ''; };
+    const cls = trend(r, st.pct);
+    const rows = st.s.slice().reverse().map(p => '<tr><td>' + fDate(p.date, true) + '<div class="ph">' + esc(phaseOf(p.date)) + '</div></td><td class="r">' +
+        (r.der ? '<b>' + nf(p.v, r.d) + '</b> ' + esc(r.u) : '<input type="text" inputmode="decimal" data-d="' + p.date + '" value="' + nf(p.v, r.d).replace(/\u202f|\u00a0/g, '') + '" aria-label="Valeur du ' + p.date + '">') + '</td>' +
+        '<td style="width:40px">' + (r.der ? '' : '<button class="x" style="width:34px;height:34px;font-size:1rem" data-del="' + p.date + '" aria-label="Supprimer">×</button>') + '</td></tr>').join('');
+    document.getElementById('sheetPanel').innerHTML =
+        '<div class="sheet-top"><div><div class="eyebrow">' + esc(GROUPS.concat([]).find(g => g.id === r.g).label) + '</div><h2>' + esc(rName(r)) + (r.sub ? ' <span style="color:var(--mute);font-weight:600;font-size:1rem">· ' + esc(r.sub) + '</span>' : '') + '</h2></div><button class="x" id="sheetX" aria-label="Fermer">×</button></div>' +
+        '<div class="stats"><div class="stat"><b>' + nf(st.last.v, r.d) + '</b><span>DERNIER (' + esc(r.u || '—') + ')</span></div><div class="stat"><b>' + nf(st.best, r.d) + '</b><span>MEILLEUR</span></div><div class="stat"><b>' + nf(st.first.v, r.d) + '</b><span>DÉBUT</span></div>' +
+        '<div class="stat"><b class="chip ' + cls + '" style="font-size:1rem;white-space:nowrap">' + (st.pct == null ? '-' : (st.pct > 0 ? '+' : '') + nf(st.pct, 1) + ' %') + '</b><span>ÉVOLUTION</span></div></div>' +
+        '<div class="card" style="padding:10px 8px 6px"><div class="readout" id="readout">Touche un point pour voir le détail.</div><div class="chart">' + ev.svg + '</div></div>' +
+        '<div class="card"><h2>Toutes les mesures</h2><table class="dtable">' + rows + '</table>' + (r.der ? '<p class="note" style="margin:8px 0 0">Valeur calculée automatiquement.</p>' : '') + '</div>';
+    const sh = document.getElementById('sheet'); sh.classList.add('open'); sh.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
+    sh.dataset.k = k;
+    const svg = document.getElementById('evo'), ro = document.getElementById('readout');
+    const hit = document.getElementById('evoHit');
+    const sel = ev => {
+        const rect = svg.getBoundingClientRect(), vx = (ev.clientX - rect.left) / rect.width * svg.viewBox.baseVal.width;
+        let bi = 0, bd = 1e9; ev_pts.forEach((p, i) => { const dd = Math.abs(ev_X(p.t) - vx); if (dd < bd) { bd = dd; bi = i; } });
+        const p = ev_pts[bi];
+        ro.innerHTML = fDate(p.date, true) + ' · <span style="color:var(--acc)">' + nf(p.y, r.d) + ' ' + esc(r.u) + '</span>' + (phaseOf(p.date) ? ' · ' + esc(phaseOf(p.date)) : '');
+        svg.querySelectorAll('circle[data-i]').forEach(c => c.setAttribute('r', +c.dataset.i === bi ? 7 : (+c.dataset.i === ev_pts.length - 1 ? 6 : 4)));
+    };
+    const ev_pts = ev.pts, ev_X = ev.X;
+    hit.addEventListener('pointerdown', sel); hit.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) sel(e); });
+    document.getElementById('sheetX').addEventListener('click', closeSheet);
+}
+function closeSheet() {
+    const sh = document.getElementById('sheet'); if (!sh.classList.contains('open')) return;
+    sh.classList.remove('open'); sh.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
+}
+
+/* =====================================================================
+   SÉANCE (saisie de toutes les lignes du tableau)
+   ===================================================================== */
+function buildForm() {
     let html = '';
-    for (let i = 1; i <= 10; i++) html += '<div class="input-group"><label>Sprint ' + i + ' (s)</label><input type="text" inputmode="decimal" id="s' + i + '"></div>';
-    document.getElementById('rsaInputs').innerHTML = html;
+    GROUPS.forEach(g => {
+        const rows = allRows().filter(r => r.g === g.id && !r.der);
+        if (!rows.length) return;
+        html += '<div class="card fgroup"><div class="eyebrow" style="margin-bottom:6px">' + esc(g.label) + '</div>' + rows.map(r =>
+            '<div class="frow"><div class="nm">' + esc(rName(r)) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</div><input type="text" inputmode="decimal" data-fk="' + esc(r.k) + '" aria-label="' + esc(rName(r)) + '"><span class="u">' + esc(r.u) + '</span></div>').join('') + '</div>';
+    });
+    document.getElementById('sForm').innerHTML = html;
+}
+function loadForm() {
+    const date = document.getElementById('sDate').value;
+    document.querySelectorAll('#sForm [data-fk]').forEach(i => { const v = rawCell(i.dataset.fk, date); i.value = v == null ? '' : String(v).replace('.', ','); });
+    document.getElementById('sPhase').value = S.phase[date] || (date && currentPhase() && currentPhase().d <= date ? currentPhase().t : '');
+    setText('sMsg', '');
+}
+function saveForm() {
+    const date = document.getElementById('sDate').value;
+    if (!date) { toast('Choisis une date'); return; }
+    let n = 0;
+    document.querySelectorAll('#sForm [data-fk]').forEach(i => {
+        const k = i.dataset.fk, raw = i.value.trim().replace(',', '.'), x = parseFloat(raw);
+        if (raw !== '' && isFinite(x)) { if (!S.v[k]) S.v[k] = {}; S.v[k][date] = x; n++; }
+        else if (S.v[k] && S.v[k][date] != null) { delete S.v[k][date]; }
+    });
+    const ph = document.getElementById('sPhase').value.trim();
+    const cur = currentPhase();
+    if (ph && !(cur && cur.t === ph && cur.d < date)) S.phase[date] = ph; else delete S.phase[date];
+    if (saveS()) { toast('Séance du ' + fDate(date) + ' enregistrée (' + n + ' valeur' + (n > 1 ? 's' : '') + ')', 'Voir', () => go('dash')); }
+    else toast('Sauvegarde impossible dans ce navigateur');
+}
+function xlColumn(date) {
+    const lines = new Array(35).fill('');
+    const [y, m, d] = date.split('-'); lines[0] = d + '/' + m + '/' + y;
+    lines[1] = S.phase[date] || '';
+    ROWS.concat(S.custom || []).forEach(r => {
+        if (!r.x || r.der) return;
+        const v = rawCell(r.k, date); if (v != null) lines[r.x - 1] = String(v).replace('.', ',');
+    });
+    return lines.join('\n');
+}
+function copyText(text, okMsg) {
+    const done = () => toast(okMsg), fb = () => {
+        const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+        ta.remove(); toast(ok ? okMsg : 'Copie impossible sur cet appareil');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fb); else fb();
+}
+
+/* =====================================================================
+   AJOUT D'UN RÉSULTAT MESURÉ
+   ===================================================================== */
+const LAST = {};
+function setLast(key, test, v) { LAST[key] = v ? { test: test, v: v } : null; }
+function resultCells(key) {
+    const L = LAST[key]; if (!L) return null;
+    const v = L.v;
+    if (key === 'fv') return { 'V0': round(v.V0, 2), 'F0': round(v.F0, 2), 'Pmax': round(v.Pmax, 1) };
+    if (L.test === 'cmj') return { 'CMJ': round(v.H, 1) };
+    if (L.test === 'sj') return { 'Squat jump': round(v.H, 1) };
+    const leg = v.Leg || 0;
+    if (leg === 1) return { 'RSI droit': round(v.RSI, 2) };
+    if (leg === 2) return { 'RSI gauche': round(v.RSI, 2) };
+    return { 'RSI': round(v.RSI, 2), 'Temps de contact': round(v.Contact / 1000, 3), 'Hauteur': round(v.H, 1) };
+}
+function addResult(key, dateId) {
+    const cells = resultCells(key);
+    if (!cells) { toast('Rien à ajouter : saisis d\'abord un résultat'); return; }
+    const date = document.getElementById(dateId).value || todayStr();
+    setCells(date, cells, true);
+    if (saveS()) toast('Ajouté au tableau de bord (' + fDate(date) + ')', 'Voir', () => go('dash'));
+    else toast('Sauvegarde impossible dans ce navigateur');
+}
+function calcAll() { calculFV(); calculJumps(); }
+
+/* =====================================================================
+   IMPORT EXCEL (.xlsx) SANS BIBLIOTHÈQUE
+   ===================================================================== */
+async function unzip(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder();
+    let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('Ce fichier n\'est pas un classeur .xlsx.');
+    const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = {};
+    for (let i = 0; i < n; i++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Archive illisible.');
+        const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+        files[td.decode(u8.subarray(p + 46, p + 46 + nl))] = { method: method, csize: csize, off: off };
+        p += 46 + nl + el + cl;
+    }
+    return { has: n => !!files[n], read: async name => {
+        const f = files[name]; if (!f) return null;
+        const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = u8.subarray(start, start + f.csize);
+        if (f.method === 0) return td.decode(data);
+        if (f.method !== 8) throw new Error('Compression non prise en charge.');
+        if (typeof DecompressionStream === 'undefined') throw new Error('Ce navigateur est trop ancien pour lire un .xlsx : mets-le à jour.');
+        return td.decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    } };
+}
+function xmlDoc(t) { return new DOMParser().parseFromString(t, 'application/xml'); }
+function colNum(s) { let n = 0; for (const c of s) n = n * 26 + c.charCodeAt(0) - 64; return n; }
+function siText(si) { let t = ''; Array.from(si.children).forEach(c => { if (c.tagName === 't') t += c.textContent; else if (c.tagName === 'r') Array.from(c.children).forEach(x => { if (x.tagName === 't') t += x.textContent; }); }); return t; }
+async function readXlsx(buf) {
+    const z = await unzip(buf);
+    const wb = xmlDoc(await z.read('xl/workbook.xml')), rels = xmlDoc(await z.read('xl/_rels/workbook.xml.rels'));
+    const sheets = Array.from(wb.getElementsByTagName('sheet'));
+    const sh = sheets.find(s => (s.getAttribute('name') || '').toLowerCase() === 'suivi') || sheets[0];
+    if (!sh) throw new Error('Aucune feuille trouvée.');
+    const rid = sh.getAttribute('r:id'), rel = Array.from(rels.getElementsByTagName('Relationship')).find(r => r.getAttribute('Id') === rid);
+    let target = rel.getAttribute('Target'); target = target.charAt(0) === '/' ? target.slice(1) : 'xl/' + target;
+    const sstXml = z.has('xl/sharedStrings.xml') ? await z.read('xl/sharedStrings.xml') : null;
+    const sst = sstXml ? Array.from(xmlDoc(sstXml).getElementsByTagName('si')).map(siText) : [];
+    const sd = xmlDoc(await z.read(target)), cells = {};
+    Array.from(sd.getElementsByTagName('c')).forEach(c => {
+        const m = /^([A-Z]+)(\d+)$/.exec(c.getAttribute('r') || ''); if (!m) return;
+        const t = c.getAttribute('t'), vEl = c.getElementsByTagName('v')[0]; let v = null;
+        if (t === 'inlineStr') { const is = c.getElementsByTagName('is')[0]; v = is ? siText(is) : null; }
+        else if (vEl) {
+            const raw = vEl.textContent;
+            if (t === 's') v = sst[parseInt(raw, 10)]; else if (t === 'str') v = raw; else if (t === 'b' || t === 'e') v = null; else { const x = parseFloat(raw); v = isFinite(x) ? x : null; }
+        }
+        if (v !== null && v !== '') cells[colNum(m[1]) + ',' + parseInt(m[2], 10)] = v;
+    });
+    return { name: sh.getAttribute('name'), cells: cells, sheet: sd };
+}
+function serialToDate(n) { return new Date(Math.round((n - 25569) * 86400000)).toISOString().slice(0, 10); }
+function parseDateCell(v) {
+    if (typeof v === 'number' && v > 30000 && v < 80000) return serialToDate(v);
+    if (typeof v === 'string') { const m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/.exec(v.trim()); if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); } if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10); }
+    return null;
+}
+const normL = s => String(s).toLowerCase().replace(/\s+/g, ' ').trim();
+function extractXls(cells) {
+    const C = (c, r) => cells[c + ',' + r];
+    const out = { v: {}, phase: {}, rec: {}, custom: [], dates: [], rowsFound: 0, ignored: [] };
+    const cols = [];
+    for (let c = 7; c <= 26; c++) { const d = parseDateCell(C(c, 1)); if (d) { cols.push({ c: c, d: d }); out.dates.push(d); } }
+    if (!cols.length) throw new Error('Aucune date trouvée sur la ligne 1 (colonnes G à Z) de la feuille « Suivi ».');
+    const maxRow = Math.max(...Object.keys(cells).map(k => +k.split(',')[1]));
+    let grp = 'corps';
+    const known = {}; allRows().forEach(r => { known[normL(r.k)] = r; });
+    const grpMap = [['horizontaux', 'horiz'], ['verticaux', 'vert'], ['réactivité', 'react'], ['reactivité', 'react'], ['sprint', 'sprint'], ['force', 'force'], ['corps', 'corps']];
+    for (let r = 2; r <= maxRow; r++) {
+        const label = C(1, r); if (typeof label !== 'string') continue;
+        const L = normL(label);
+        const vals = {}; cols.forEach(cc => { const x = C(cc.c, r); if (typeof x === 'number') vals[cc.d] = x; });
+        if (L.indexOf('phase') === 0) { cols.forEach(cc => { const x = C(cc.c, r); if (typeof x === 'string' && x.trim()) out.phase[cc.d] = x.trim(); }); continue; }
+        const unit = C(2, r);
+        if (unit == null && !Object.keys(vals).length) { const g = grpMap.find(x => L.indexOf(x[0]) >= 0); if (g) grp = g[1]; continue; }
+        if (L.indexOf('ratio') === 0 || L.indexOf('% poids') >= 0) continue;   // lignes calculées par l'appli
+        const kr = known[L], ar = C(27, r);
+        if (kr) { if (kr.der) continue; if (Object.keys(vals).length) { out.v[kr.k] = vals; out.rowsFound++; } if (typeof ar === 'number') out.rec[kr.k] = ar; }
+        else if (Object.keys(vals).length) {
+            const nr = { k: label.trim(), u: typeof unit === 'string' ? unit : '', g: grp, b: 'max', d: 2, x: r, custom: true };
+            out.custom.push(nr); out.v[nr.k] = vals; out.rowsFound++; out.ignored.push(nr.k);
+        }
+    }
+    return out;
+}
+let PENDING = null;
+async function handleXlsx(file) {
+    setText('impMsg', ''); document.getElementById('impBox').style.display = 'none';
+    try {
+        const x = await readXlsx(await file.arrayBuffer()), r = extractXls(x.cells);
+        PENDING = r;
+        const pts = Object.keys(r.v).reduce((n, k) => n + Object.keys(r.v[k]).length, 0);
+        document.getElementById('impSum').innerHTML = '<p><b>' + r.dates.length + '</b> séances (du ' + fDate(r.dates[0], true) + ' au ' + fDate(r.dates[r.dates.length - 1], true) + ')</p><p><b>' + r.rowsFound + '</b> tests · <b>' + pts + '</b> valeurs · ' + Object.keys(r.phase).length + ' phase(s)</p>' +
+            (r.ignored.length ? '<p class="note" style="margin:4px 0 0">Lignes ajoutées telles quelles : ' + esc(r.ignored.join(', ')) + '</p>' : '');
+        document.getElementById('impBox').style.display = '';
+    } catch (e) { setText('impMsg', 'Import impossible : ' + e.message); }
+}
+function applyImport(replace) {
+    const r = PENDING; if (!r) return;
+    if (replace) S = { v: {}, phase: {}, rec: {}, custom: [] };
+    r.custom.forEach(c => { if (!S.custom.some(x => x.k === c.k)) S.custom.push(c); });
+    Object.keys(r.v).forEach(k => { if (!S.v[k]) S.v[k] = {}; Object.assign(S.v[k], r.v[k]); });
+    Object.assign(S.phase, r.phase); Object.assign(S.rec, r.rec);
+    saveS(); PENDING = null; document.getElementById('impBox').style.display = 'none'; document.getElementById('xlsFile').value = '';
+    buildForm(); toast('Import terminé : ' + r.dates.length + ' séances', 'Voir', () => go('dash'));
+}
+
+/* =====================================================================
+   EXPORT / SAUVEGARDE
+   ===================================================================== */
+function downloadBlob(blob, name) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function exportCsv() {
+    const ds = allDates(); if (!ds.length) { toast('Aucune donnée'); return; }
+    const q = s => '"' + String(s).replace(/"/g, '""') + '"', dec = x => x == null ? '' : String(Math.round(x * 10000) / 10000).replace('.', ',');
+    const lines = [['Test', 'Unité'].concat(ds).map(q).join(';'), ['Phase', ''].concat(ds.map(d => S.phase[d] || '')).map(q).join(';')];
+    allRows().forEach(r => { const s = series(r.k); if (!s.length) return; lines.push([q(r.k), q(r.u)].concat(ds.map(d => dec(cellAt(r.k, d)))).join(';')); });
+    downloadBlob(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'suivi_performance.csv');
+}
+function exportBackup() {
+    downloadBlob(new Blob([JSON.stringify({ app: 'perf-tests', version: 2, date: new Date().toISOString(), suivi: S, profile: lsGet('perf_profile', {}) })], { type: 'application/json' }), 'sauvegarde_suivi_perf.json');
+}
+function importBackup(file) {
+    const rd = new FileReader();
+    rd.onload = () => {
+        try {
+            const d = JSON.parse(rd.result);
+            if (!d || d.app !== 'perf-tests') throw new Error('format');
+            if (d.version === 2 && d.suivi) {
+                if (!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')) return;
+                S = { v: d.suivi.v || {}, phase: d.suivi.phase || {}, rec: d.suivi.rec || {}, custom: d.suivi.custom || [] };
+                if (d.profile) { lsSet('perf_profile', d.profile); loadProfile(); }
+            } else if (Array.isArray(d.history)) migrateHistoryEntries(d.history);
+            else throw new Error('format');
+            saveS(); buildForm(); toast('Sauvegarde restaurée', 'Voir', () => go('dash'));
+        } catch (e) { toast('Fichier de sauvegarde non reconnu'); }
+    };
+    rd.readAsText(file);
+}
+
+/* =====================================================================
+   INITIALISATION
+   ===================================================================== */
+function buildInputs() {
     const dist = [5, 10, 15, 20, 30, 40, '', ''];
-    html = '';
+    let html = '';
     for (let i = 1; i <= 8; i++) {
-        html += '<div class="ptrow"><input type="text" inputmode="decimal" id="fvD' + i + '" value="' + dist[i - 1] + '" aria-label="Distance ' + i + ' (m)">' +
-                '<input type="text" inputmode="decimal" id="fvT' + i + '" aria-label="Temps ' + i + ' (s)"></div>';
+        html += '<div class="ptrow"><input type="text" inputmode="decimal" id="fvD' + i + '" value="' + dist[i - 1] + '" aria-label="Distance ' + i + ' (m)" placeholder="m">' +
+                '<input type="text" inputmode="decimal" id="fvT' + i + '" aria-label="Temps ' + i + ' (s)" placeholder="s"></div>';
     }
     document.getElementById('fvPoints').innerHTML = html;
 }
+function lsGet(key, def) { try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : def; } catch (e) { return def; } }
+function lsSet(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch (e) { return false; } }
 
-function switchTab(tabId) {
-    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
-    document.getElementById(tabId).classList.add('active');
-    if (tabId === 'histo') { renderHistory(true); xlInitDate(); }
-    if (tabId !== 'video' && VID.url && !vidEl().paused) vidPlayToggle();
-}
-
-if (typeof document !== 'undefined' && document.getElementById('sprint')) {
+if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     buildInputs();
+    loadS(); loadProfile(); buildForm();
     const bind = (ids, fn) => ids.forEach(id => document.getElementById(id).addEventListener('input', fn));
-    document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
-    document.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', () => saveResult(b.dataset.save)));
-
-    /* athlète */
-    document.getElementById('pNom').addEventListener('input', () => {
-        const a = lsGet('perf_athletes', {})[document.getElementById('pNom').value.trim()];
-        if (a) { document.getElementById('pMasse').value = a.masse; document.getElementById('pTaille').value = a.taille; }
-        calcAll(); renderHistory(true);
+    document.addEventListener('click', ev => {
+        const g = ev.target.closest && ev.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
+        const m = ev.target.closest && ev.target.closest('.mcard'); if (m) { openSheet(m.dataset.k); return; }
+        const f = ev.target.closest && ev.target.closest('#chips [data-f]'); if (f) { FILTER = f.dataset.f; renderDash(); return; }
+        if (ev.target.id === 'sheet') closeSheet();
     });
-    bind(['pMasse', 'pTaille'], calcAll);
-    document.getElementById('pSave').addEventListener('click', () => {
-        const n = document.getElementById('pNom').value.trim();
-        if (!n) { flash('pMsg', 'Entre un nom'); return; }
-        const ath = lsGet('perf_athletes', {});
-        ath[n] = { masse: document.getElementById('pMasse').value, taille: document.getElementById('pTaille').value };
-        const okSave = lsSet('perf_athletes', ath);
-        flash('pMsg', okSave ? 'Athlète enregistré ✓' : 'Sauvegarde impossible dans ce navigateur');
-        if (okSave) document.getElementById('athDet').open = false;
-        refreshAthLists();
+    document.getElementById('seg').addEventListener('click', ev => { const b = ev.target.closest('[data-sub]'); if (b) sub(b.dataset.sub); });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeSheet(); });
+    /* fiche : modification / suppression d'une valeur */
+    document.getElementById('sheetPanel').addEventListener('change', ev => {
+        const i = ev.target; if (!i.dataset || !i.dataset.d) return;
+        const k = document.getElementById('sheet').dataset.k, x = parseFloat(i.value.replace(',', '.'));
+        if (isFinite(x)) { S.v[k][i.dataset.d] = x; saveS(); openSheet(k); renderDash(); toast('Valeur modifiée'); }
+        else i.value = String(S.v[k][i.dataset.d]).replace('.', ',');
     });
-    document.getElementById('pDel').addEventListener('click', () => {
-        const n = document.getElementById('pNom').value.trim(), ath = lsGet('perf_athletes', {});
-        if (!n || !ath[n]) { flash('pMsg', 'Athlète inconnu'); return; }
-        if (!confirm('Supprimer le profil de ' + n + ' ? (son historique est conservé)')) return;
-        delete ath[n]; lsSet('perf_athletes', ath);
-        flash('pMsg', 'Supprimé'); refreshAthLists();
+    document.getElementById('sheetPanel').addEventListener('click', ev => {
+        const d = ev.target.dataset && ev.target.dataset.del; if (!d) return;
+        const k = document.getElementById('sheet').dataset.k;
+        if (!confirm('Supprimer cette mesure du ' + fDate(d, true) + ' ?')) return;
+        delete S.v[k][d]; saveS();
+        if (stats(k)) { openSheet(k); } else closeSheet();
+        renderDash();
     });
-
-    /* sprint */
-    document.getElementById('sprintTest').addEventListener('change', sprintTestChanged);
+    /* profil */
+    ['pNom', 'pMasse', 'pTaille'].forEach(id => document.getElementById(id).addEventListener('input', () => { saveProfile(); calcAll(); }));
+    /* séance */
+    document.getElementById('sDate').addEventListener('change', loadForm);
+    document.getElementById('sSave').addEventListener('click', saveForm);
+    document.getElementById('sCopy').addEventListener('click', () => { const d = document.getElementById('sDate').value; if (!d) { toast('Choisis une date'); return; } saveForm(); copyText(xlColumn(d), 'Colonne copiée : colle-la dans Excel (Collage spécial › Blancs non compris)'); });
+    /* données */
+    document.getElementById('xlsFile').addEventListener('change', ev => { const f = ev.target.files && ev.target.files[0]; if (f) handleXlsx(f); });
+    document.getElementById('impReplace').addEventListener('click', () => { if (confirm('Remplacer toutes tes données actuelles par celles de l\'Excel ?')) applyImport(true); });
+    document.getElementById('impMerge').addEventListener('click', () => applyImport(false));
+    document.getElementById('impCancel').addEventListener('click', () => { PENDING = null; document.getElementById('impBox').style.display = 'none'; document.getElementById('xlsFile').value = ''; });
+    document.getElementById('exCsv').addEventListener('click', exportCsv);
+    document.getElementById('exBackup').addEventListener('click', exportBackup);
+    document.getElementById('exRestore').addEventListener('click', () => document.getElementById('exRestoreFile').click());
+    document.getElementById('exRestoreFile').addEventListener('change', ev => { const f = ev.target.files && ev.target.files[0]; if (f) importBackup(f); ev.target.value = ''; });
+    document.getElementById('wipe').addEventListener('click', () => {
+        if (!confirm('Effacer définitivement toutes les données du tableau de bord ?')) return;
+        S = { v: {}, phase: {}, rec: {}, custom: [] }; saveS(); buildForm(); toast('Données effacées');
+    });
+    /* mesurer : sprint F-V et saut */
     bind(['fvTemp', 'fvPress'].concat(Array.from({ length: 8 }, (_, i) => ['fvD' + (i + 1), 'fvT' + (i + 1)]).flat()), calculFV);
-    bind(['rsaDist'].concat(Array.from({ length: 10 }, (_, i) => 's' + (i + 1))), calculRsa);
     document.getElementById('fvVideo').addEventListener('click', () => openVideo('sprint'));
-
-    /* sauts */
+    document.getElementById('fvAdd').addEventListener('click', () => addResult('fv', 'fvDate'));
+    document.getElementById('jAdd').addEventListener('click', () => addResult('jump', 'jDate'));
     document.getElementById('jTest').addEventListener('change', () => { clearJumpInputs(); jumpUI(); calculJumps(); });
     document.getElementById('jMode').addEventListener('change', () => { clearJumpInputs(); jumpUI(); calculJumps(); });
+    document.getElementById('jLeg').addEventListener('change', calculJumps);
     bind(['1a', '1b', '2a', '2b', '3a', '3b'].map(k => 'j' + k), calculJumps);
     document.getElementById('jVideo').addEventListener('click', () => openVideo(document.getElementById('jTest').value === 'rsi' ? 'rsi' : 'cmj'));
-
-    /* force */
-    bind(['rmLoad', 'rmReps', 'asymL', 'asymR'], calculForce);
-
-    /* historique */
-    ['hAth', 'hTest', 'hMetric'].forEach(id => document.getElementById(id).addEventListener('change', () => renderHistory(false)));
-    document.getElementById('hTable').addEventListener('click', ev => {
-        const id = ev.target && ev.target.dataset ? ev.target.dataset.del : null;
-        if (!id || !confirm('Supprimer cet enregistrement ?')) return;
-        lsSet('perf_history', lsGet('perf_history', []).filter(e => e.id !== id));
-        renderHistory(true);
-    });
-    document.getElementById('hCsv').addEventListener('click', exportCsv);
-    document.getElementById('hBackup').addEventListener('click', exportBackup);
-    document.getElementById('hRestoreBtn').addEventListener('click', () => document.getElementById('hRestoreFile').click());
-    document.getElementById('hRestoreFile').addEventListener('change', ev => { const f = ev.target.files && ev.target.files[0]; if (f) importBackup(f); ev.target.value = ''; });
+    document.getElementById('jDate').value = todayStr(); document.getElementById('fvDate').value = todayStr();
 
     /* vidéo */
     document.getElementById('vidFile').addEventListener('change', ev => {
@@ -1166,9 +1501,6 @@ if (typeof document !== 'undefined' && document.getElementById('sprint')) {
         vidRenderMarks(); videoCompute();
     });
     document.getElementById('vidUse').addEventListener('click', useVideoResult);
-    document.getElementById('xDate').addEventListener('change', xlRefresh);
-    document.getElementById('xCopy').addEventListener('click', xlCopy);
-    document.getElementById('hAth').addEventListener('change', xlRefresh);
     /* zoom */
     const zw = document.getElementById('vwrap');
     document.getElementById('zSlider').addEventListener('input', ev => { const c = zCenter(); zSet(parseFloat(ev.target.value), c[0], c[1]); });
@@ -1209,7 +1541,7 @@ if (typeof document !== 'undefined' && document.getElementById('sprint')) {
     window.addEventListener('resize', zApply);
     vidEl().addEventListener('loadedmetadata', () => { Z.s = 1; Z.x = 0; Z.y = 0; zApply(); });
     document.addEventListener('keydown', ev => {
-        if (!document.getElementById('video').classList.contains('active')) return;
+        if (CUR !== 'mesurer' || !document.getElementById('video').classList.contains('active')) return;
         const tag = (ev.target && ev.target.tagName) || '';
         if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
         const st = ev.shiftKey ? 10 : 1, c = zCenter();
@@ -1228,10 +1560,8 @@ if (typeof document !== 'undefined' && document.getElementById('sprint')) {
         }
     });
 
-    sprintTestChanged(); jumpUI(); vidModeChanged();
-    if (!Object.keys(lsGet('perf_athletes', {})).length) document.getElementById('athDet').open = true;
-    updateAthSum();
-    refreshAthLists();
+    jumpUI(); vidModeChanged(); renderDash();
+    if (!document.getElementById('pNom').value && !allDates().length) { /* première ouverture : le tableau vide propose l'import */ }
 }
 
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
