@@ -229,8 +229,10 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
 <section id="s-mesurer" class="screen">
     <div class="seg" id="seg">
         <button data-sub="video" class="active">Vidéo</button>
-        <button data-sub="sauts">Saisie saut</button>
-        <button data-sub="sprint">Profil F-V</button>
+        <button data-sub="sauts">Sauts</button>
+        <button data-sub="sprint">F-V</button>
+        <button data-sub="rast">RAST</button>
+        <button data-sub="vma">VMA</button>
     </div>
     <!-- VIDÉO -->
     <div id="video" class="panel active">
@@ -319,6 +321,44 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
     </div></div>
 
     <!-- SPRINT -->
+    <div id="rast" class="panel">
+<div class="card">
+        <h2 class="h2">RAST (6 × 35 m)</h2>
+        <p class="note">Six sprints de 35 m, 10 s de récupération entre chaque. Entre le temps de chaque sprint. Puissance = masse × distance² / temps³ (Draper et Whyte, 1997).</p>
+        <div class="input-group"><label>Masse (kg)</label><input type="text" inputmode="decimal" id="rWt" placeholder="75"></div>
+        <div class="row2">
+            <div class="input-group"><label>Sprint 1 (s)</label><input type="text" inputmode="decimal" id="rT1"></div>
+            <div class="input-group"><label>Sprint 2 (s)</label><input type="text" inputmode="decimal" id="rT2"></div>
+            <div class="input-group"><label>Sprint 3 (s)</label><input type="text" inputmode="decimal" id="rT3"></div>
+            <div class="input-group"><label>Sprint 4 (s)</label><input type="text" inputmode="decimal" id="rT4"></div>
+            <div class="input-group"><label>Sprint 5 (s)</label><input type="text" inputmode="decimal" id="rT5"></div>
+            <div class="input-group"><label>Sprint 6 (s)</label><input type="text" inputmode="decimal" id="rT6"></div>
+        </div>
+        <div class="tiles">
+            <div class="tile"><div class="v" id="rMean">-</div><div class="l">Puissance moyenne (W)</div></div>
+            <div class="tile"><div class="v" id="rMax">-</div><div class="l">Puissance max (W)</div></div>
+            <div class="tile"><div class="v" id="rFi">-</div><div class="l">Indice de fatigue (W/s)</div></div>
+        </div>
+        <div class="warn" id="rWarn"></div>
+        <details><summary>Voir le détail</summary><div class="result" id="rDetail"></div></details>
+        <div class="row2" style="margin-top:12px"><div class="input-group" style="margin:0"><label>Date</label><input type="date" id="rDate"></div><div class="input-group" style="margin:0;align-self:end"><button class="btn full" id="rAdd">Ajouter au tableau de bord</button></div></div>
+        <details><summary>Méthode et sources</summary><div class="refs">Puissance de chaque sprint P = m·d²/t³ (d = 35 m). Puissance moyenne = somme des six puissances / 6. Indice de fatigue = (puissance max − puissance min) / somme des six temps ; plus il est bas, mieux le sprint est maintenu. Draper N, Whyte G (1997), test proposé comme alternative course au Wingate ; la formule suppose une vitesse constante sur les 35 m, c'est donc un indice relatif à suivre dans le temps plutôt qu'une puissance mécanique exacte.</div></details>
+</div>
+    </div>
+    <div id="vma" class="panel">
+<div class="card">
+        <h2 class="h2">VMA · test Vameval</h2>
+        <p class="note">Plots tous les 20 m, départ à 8 km/h, +0,5 km/h chaque minute, au rythme des bips. On retient la vitesse du dernier palier complété entièrement (Cazorla).</p>
+        <div class="input-group"><label>Vitesse du dernier palier complété (km/h)</label><select id="vSpeed"></select></div>
+        <div class="tiles">
+            <div class="tile"><div class="v" id="vVma">-</div><div class="l">VMA (km/h)</div></div>
+            <div class="tile"><div class="v" id="vMs">-</div><div class="l">en m/s</div></div>
+            <div class="tile"><div class="v" id="vPlot">-</div><div class="l">entre 2 plots (s)</div></div>
+        </div>
+        <div class="row2" style="margin-top:12px"><div class="input-group" style="margin:0"><label>Date</label><input type="date" id="vDate"></div><div class="input-group" style="margin:0;align-self:end"><button class="btn full" id="vAdd">Ajouter au tableau de bord</button></div></div>
+        <details><summary>Méthode et sources</summary><div class="refs">Vameval (Cazorla et Léger, 1993) : piste balisée tous les 20 m, 8 km/h au départ, +0,5 km/h par palier d'une minute ; arrêt après des retards répétés sur les plots. La précision annoncée est d'environ ± 0,25 km/h : la VMA est la vitesse du dernier palier entièrement couru.</div></details>
+</div>
+    </div>
     <div id="sprint" class="panel">
 <div class="card">
         <div id="fvBlock">
@@ -1077,6 +1117,7 @@ const GROUPS = [
     { id: 'vert',   label: 'Sauts verticaux' },
     { id: 'horiz',  label: 'Sauts horizontaux' },
     { id: 'force',  label: 'Force' },
+    { id: 'endu',   label: 'Endurance' },
     { id: 'corps',  label: 'Corps' },
     { id: 'fv',     label: 'Profil force-vitesse' }
 ];
@@ -1108,6 +1149,10 @@ const ROWS = [
     { k: 'SL RDL - % poids de corps', n: 'SL RDL · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 31, der: c => pcw(c('SL RDL - charge (6 reps)'), c) },
     { k: 'SL Extension mollet - charge (10 reps)', n: 'Extension mollet unilatérale', sub: '10 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 32 },
     { k: 'Nordic - angle atteint', n: 'Nordic · angle atteint', u: '°', g: 'force', b: 'max', d: 0, x: 33 },
+    { k: 'VMA', u: 'km/h', g: 'endu', b: 'max', d: 1, x: null },
+    { k: 'RAST - puissance moyenne', n: 'RAST · puissance moyenne', u: 'W', g: 'endu', b: 'max', d: 0, x: null },
+    { k: 'RAST - puissance max', n: 'RAST · puissance max', u: 'W', g: 'endu', b: 'max', d: 0, x: null },
+    { k: 'RAST - indice de fatigue', n: 'RAST · indice de fatigue', u: 'W/s', g: 'endu', b: 'min', d: 1, x: null },
     { k: 'Poids de corps', u: 'kg', g: 'corps', b: 'none', d: 1, x: 35 },
     { k: 'V0', u: 'm/s', g: 'fv', b: 'max', d: 2, x: null },
     { k: 'F0', u: 'N/kg', g: 'fv', b: 'max', d: 2, x: null },
@@ -1287,8 +1332,9 @@ function go(id) {
 }
 function sub(id) {
     document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('active', b.dataset.sub === id));
-    ['video', 'sauts', 'sprint'].forEach(p => document.getElementById(p).classList.toggle('active', p === id));
+    ['video', 'sauts', 'sprint', 'rast', 'vma'].forEach(p => document.getElementById(p).classList.toggle('active', p === id));
     if (id !== 'video' && VID.url && !vidEl().paused) vidPlayToggle();
+    if (id === 'rast' && !document.getElementById('rWt').value && val('pMasse') > 0) document.getElementById('rWt').value = String(val('pMasse')).replace('.', ',');
 }
 function switchTab(id) {   // compatibilité avec le code vidéo
     if (id === 'video' || id === 'sauts' || id === 'sprint') { go('mesurer'); sub(id); }
@@ -1519,6 +1565,7 @@ function setLast(key, test, v) { LAST[key] = v ? { test: test, v: v } : null; }
 function resultCells(key) {
     const L = LAST[key]; if (!L) return null;
     const v = L.v;
+    if (key === 'rast' || key === 'vma') return v.cells;
     if (key === 'fv') return { 'V0': round(v.V0, 2), 'F0': round(v.F0, 2), 'Pmax': round(v.Pmax, 1) };
     if (L.test === 'cmj') return { 'CMJ': round(v.H, 1) };
     if (L.test === 'sj') return { 'Squat jump': round(v.H, 1) };
@@ -1526,6 +1573,37 @@ function resultCells(key) {
     if (leg === 1) return { 'RSI droit': round(v.RSI, 2) };
     if (leg === 2) return { 'RSI gauche': round(v.RSI, 2) };
     return { 'RSI': round(v.RSI, 2), 'Temps de contact': round(v.Contact / 1000, 3), 'Hauteur': round(v.H, 1) };
+}
+
+/* ---------- RAST et VMA ---------- */
+function calcRast() {
+    const m = val('rWt'), t = [1, 2, 3, 4, 5, 6].map(i => val('rT' + i)), ok = t.filter(x => x > 0);
+    ['rMean', 'rMax', 'rFi'].forEach(id => setText(id, '-')); setText('rWarn', ''); document.getElementById('rDetail').innerHTML = '';
+    setLast('rast', 'rast', null);
+    if (ok.length < 6 || !(m > 0)) { if (ok.length) setText('rWarn', 'Renseigne la masse et les six temps.'); return; }
+    if (t.some(x => x < 3 || x > 12)) { setText('rWarn', 'Un temps de sprint semble hors de la plage 3 à 12 s : vérifie la saisie.'); return; }
+    const P = t.map(x => m * 35 * 35 / (x * x * x)), sum = a => a.reduce((p, q) => p + q, 0);
+    const mean = sum(P) / 6, mx = Math.max.apply(null, P), mn = Math.min.apply(null, P), fi = (mx - mn) / sum(t);
+    setText('rMean', nf(mean, 0)); setText('rMax', nf(mx, 0)); setText('rFi', nf(fi, 1));
+    document.getElementById('rDetail').innerHTML = P.map((p, i) => '<p>Sprint ' + (i + 1) + ' : ' + nf(t[i], 2) + ' s · ' + nf(p, 0) + ' W</p>').join('') +
+        '<p>Puissance min : ' + nf(mn, 0) + ' W · max relative : ' + nf(mx / m, 1) + ' W/kg</p><p>Temps total : ' + nf(sum(t), 2) + ' s</p>';
+    setLast('rast', 'rast', { cells: { 'RAST - puissance moyenne': round(mean, 0), 'RAST - puissance max': round(mx, 0), 'RAST - indice de fatigue': round(fi, 1) } });
+}
+function calcVma() {
+    const v = parseFloat(document.getElementById('vSpeed').value);
+    if (!(v > 0)) { setLast('vma', 'vma', null); return; }
+    setText('vVma', nf(v, 1)); setText('vMs', nf(v / 3.6, 2)); setText('vPlot', nf(20 / (v / 3.6), 2));
+    setLast('vma', 'vma', { cells: { 'VMA': v } });
+}
+function initRastVma() {
+    const sel = document.getElementById('vSpeed');
+    sel.innerHTML = '<option value="">Choisir…</option>' + Array.from({ length: 35 }, (_, i) => 8 + i * 0.5).map(x => '<option value="' + x + '">' + String(x).replace('.', ',') + ' km/h</option>').join('');
+    sel.addEventListener('change', calcVma);
+    for (let i = 1; i <= 6; i++) document.getElementById('rT' + i).addEventListener('input', calcRast);
+    document.getElementById('rWt').addEventListener('input', calcRast);
+    document.getElementById('rAdd').addEventListener('click', () => addResult('rast', 'rDate'));
+    document.getElementById('vAdd').addEventListener('click', () => addResult('vma', 'vDate'));
+    document.getElementById('rDate').value = todayStr(); document.getElementById('vDate').value = todayStr();
 }
 function addResult(key, dateId) {
     const cells = resultCells(key);
@@ -1761,6 +1839,7 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     /* mesurer : sprint F-V et saut */
     bind(['fvTemp', 'fvPress'].concat(Array.from({ length: 8 }, (_, i) => ['fvD' + (i + 1), 'fvT' + (i + 1)]).flat()), calculFV);
     document.getElementById('fvVideo').addEventListener('click', () => openVideo('sprint'));
+    initRastVma();
     document.getElementById('fvAdd').addEventListener('click', () => addResult('fv', 'fvDate'));
     document.getElementById('jAdd').addEventListener('click', () => addResult('jump', 'jDate'));
     document.getElementById('jTest').addEventListener('change', () => { clearJumpInputs(); jumpUI(); calculJumps(); });
