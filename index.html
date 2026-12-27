@@ -718,6 +718,216 @@ function vidWatch() {
     }, 500);
 }
 let vidSlowN = 0;
+/* ---------- Détection automatique (pied) ----------
+   Caméra fixe : fond = médiane de l'image sur la durée ; premier plan = pixels qui diffèrent du fond,
+   sans les ombres (plus sombres, même teinte). On suit le bas de l'objet le plus bas (la chaussure),
+   on lisse la trajectoire (programmation dynamique), puis : sol = niveau haut de la trajectoire,
+   contact = bas du pied revient au niveau du sol. Les marques restent réglables image par image. */
+function vidSeekWait(t) {
+    return new Promise(res => {
+        const v = vidEl(); let done = false, to;
+        const fin = () => { if (done) return; done = true; v.removeEventListener('seeked', fin); clearTimeout(to); res(); };
+        v.addEventListener('seeked', fin);
+        to = setTimeout(() => { try { v.currentTime = t + 1e-4; } catch (e) {} setTimeout(fin, 500); }, 1500);
+        if (Math.abs(v.currentTime - t) < 1e-6) v.currentTime = t + 1e-4;
+        v.currentTime = t;
+    });
+}
+function vidFootBottoms(fr, W, H) {
+    const N = fr.length, P = W * H, step = 3;
+    const bg = new Uint8Array(P * 3), tmp = new Uint8Array(Math.ceil(N / step));
+    for (let p = 0; p < P * 3; p++) {
+        let k = 0;
+        for (let i = 0; i < N; i += step) tmp[k++] = fr[i][p];
+        const s = tmp.subarray(0, k).sort();
+        bg[p] = s[k >> 1];
+    }
+    const minArea = Math.max(25, Math.round(P * 0.0012));
+    const cand = [];
+    const m = new Uint8Array(P), m2 = new Uint8Array(P), lab = new Int32Array(P), stack = new Int32Array(P);
+    for (let i = 0; i < N; i++) {
+        const f = fr[i];
+        for (let p = 0; p < P; p++) {
+            const q = p * 3;
+            const r = f[q], g = f[q + 1], b = f[q + 2], br = bg[q], bgg = bg[q + 1], bb = bg[q + 2];
+            const d = Math.abs(r - br) + Math.abs(g - bgg) + Math.abs(b - bb);
+            let v = d > 60 ? 1 : 0;
+            if (v) {
+                const sI = r + g + b + 1, sB = br + bgg + bb + 1;
+                if (sI / sB < 0.97) {
+                    const ch = Math.abs(r / sI - br / sB) + Math.abs(g / sI - bgg / sB) + Math.abs(b / sI - bb / sB);
+                    if (ch < 0.10) v = 0;           // ombre
+                }
+            }
+            m[p] = v;
+        }
+        // ouverture (érosion puis dilatation, croix 3×3)
+        m2.fill(0);
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+            const p = y * W + x;
+            if (m[p] && m[p - 1] && m[p + 1] && m[p - W] && m[p + W]) m2[p] = 1;
+        }
+        m.fill(0);
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+            const p = y * W + x;
+            if (m2[p] || m2[p - 1] || m2[p + 1] || m2[p - W] || m2[p + W]) m[p] = 1;
+        }
+        // composantes connexes
+        lab.fill(0); const list = [];
+        for (let s0 = 0; s0 < P; s0++) {
+            if (!m[s0] || lab[s0]) continue;
+            let sp = 0, area = 0, maxY = 0; stack[sp++] = s0; lab[s0] = 1;
+            while (sp) {
+                const p = stack[--sp]; area++;
+                const y = (p / W) | 0, x = p - y * W; if (y > maxY) maxY = y;
+                if (x > 0 && m[p - 1] && !lab[p - 1]) { lab[p - 1] = 1; stack[sp++] = p - 1; }
+                if (x < W - 1 && m[p + 1] && !lab[p + 1]) { lab[p + 1] = 1; stack[sp++] = p + 1; }
+                if (y > 0 && m[p - W] && !lab[p - W]) { lab[p - W] = 1; stack[sp++] = p - W; }
+                if (y < H - 1 && m[p + W] && !lab[p + W]) { lab[p + W] = 1; stack[sp++] = p + W; }
+            }
+            if (area >= minArea) list.push(maxY + 1);
+        }
+        cand.push(list);
+    }
+    // trajectoire la plus continue parmi les candidats (+ « rien »)
+    let prevC = null, prevCost = null; const back = [], opts = [];
+    for (let i = 0; i < N; i++) {
+        const low = cand[i].length ? Math.max.apply(null, cand[i]) : 0;
+        const c = cand[i].concat([null]), cost = [], bp = [];
+        for (let a = 0; a < c.length; a++) {
+            const base = c[a] == null ? 25 : Math.min(30, low - c[a]) * 0.2;   // préférence pour l'objet le plus bas
+            if (!prevC) { cost.push(base); bp.push(-1); continue; }
+            let best = 1e9, bi = -1;
+            for (let j = 0; j < prevC.length; j++) {
+                const t = (c[a] == null || prevC[j] == null) ? 8 : Math.min(Math.abs(c[a] - prevC[j]), 20);
+                const v = prevCost[j] + t;
+                if (v < best) { best = v; bi = j; }
+            }
+            cost.push(best + base); bp.push(bi);
+        }
+        back.push(bp); opts.push(c); prevC = c; prevCost = cost;
+    }
+    let j = 0; for (let a = 1; a < prevCost.length; a++) if (prevCost[a] < prevCost[j]) j = a;
+    const ys = new Array(N);
+    for (let i = N - 1; i >= 0; i--) { ys[i] = opts[i][j]; j = back[i][j]; }
+    return ys;
+}
+function vidFootEvents(ys, H, win) {
+    const n = ys.length, ok = [];
+    for (let i = 0; i < n; i++) if (ys[i] != null) ok.push(i);
+    if (ok.length < n * 0.5) return null;
+    const y = new Array(n);
+    for (let i = 0, k = 0; i < n; i++) {                       // combler les trous
+        while (k < ok.length - 1 && ok[k + 1] <= i) k++;
+        const a = ok[k], b = ok[Math.min(k + 1, ok.length - 1)];
+        y[i] = ys[i] != null ? ys[i] : (i <= ok[0] ? ys[ok[0]] : i >= ok[ok.length - 1] ? ys[ok[ok.length - 1]] : ys[a] + (ys[b] - ys[a]) * (i - a) / (b - a));
+    }
+    const y5 = y.map((_, i) => { const w = []; for (let k = -2; k <= 2; k++) w.push(y[Math.max(0, Math.min(n - 1, i + k))]); return w.sort((p, q) => p - q)[2]; });
+    const sorted = y5.slice().sort((p, q) => p - q);
+    const A = sorted[Math.floor(n * 0.9)] - sorted[0];
+    if (A < H * 0.08) return null;
+    const tol = Math.max(1.5, 0.06 * A);
+    // niveau du sol local = le plus bas des deux maxima (à gauche, à droite) : le sol peut varier un peu au fil de la vidéo
+    const W = Math.max(20, win | 0), L = new Array(n), Rm = new Array(n);
+    for (let i = 0; i < n; i++) { let m = -1e9; for (let k = Math.max(0, i - W); k <= i; k++) if (y5[k] > m) m = y5[k]; L[i] = m; }
+    for (let i = 0; i < n; i++) { let m = -1e9; for (let k = i; k <= Math.min(n - 1, i + W); k++) if (y5[k] > m) m = y5[k]; Rm[i] = m; }
+    const G = sorted[Math.floor(n * 0.9)], q = 0.25 * W;
+    const on = y5.map((v, i) => {
+        let g = G;
+        if (i >= q) g = Math.min(g, L[i]);
+        if (n - 1 - i >= q) g = Math.min(g, Rm[i]);
+        g = Math.max(g, G - Math.min(0.12 * A, 0.03 * H));   // le sol ne peut dériver que légèrement
+        return v >= g - tol;
+    });
+    // segments au sol / en l'air (un changement doit durer au moins 4 images)
+    const R = 4, segs = []; let st = on[0], start = 0;
+    for (let i = 1; i < n; i++) {
+        if (on[i] !== st) {
+            let k = 0; while (k < R && i + k < n && on[i + k] === on[i]) k++;
+            if (k >= R || i + k >= n) { segs.push({ on: st, a: start, b: i }); st = on[i]; start = i; }
+        }
+    }
+    segs.push({ on: st, a: start, b: n });
+    // vol = segment en l'air encadré par deux segments au sol ; on garde le plus long
+    let best = -1;
+    for (let k = 1; k < segs.length - 1; k++) {
+        if (segs[k].on || !segs[k - 1].on || !segs[k + 1].on) continue;
+        if (best < 0 || segs[k].b - segs[k].a > segs[best].b - segs[best].a) best = k;
+    }
+    if (best < 0) return null;
+    // affinage : on recale chaque marque sur le niveau réel du palier voisin (± tol)
+    const med = (a, b) => { const w = y5.slice(a, b).sort((p, q) => p - q); return w[w.length >> 1]; };
+    const c0 = segs[best - 1], l0 = segs[best + 1];
+    const pc = med(c0.a + ((c0.b - c0.a) >> 1), c0.b), pl = med(l0.a + ((l0.b - l0.a) >> 1), l0.b);
+    let contact = c0.a; while (contact < c0.b - 1 && y5[contact] < pc - tol) contact++;
+    let takeoff = c0.b; while (takeoff > contact + 1 && y5[takeoff - 1] < pc - tol) takeoff--;
+    let landing = l0.a; while (landing < l0.b - 1 && y5[landing] < pl - tol) landing++;
+    return { contact: contact, takeoff: takeoff, landing: landing, amp: A, y: y5 };
+}
+async function vidAuto() {
+    const st = id => setText('vidAutoSt', id), v = vidEl(), mode = vidMode();
+    if (VID.busy) return;
+    if (!VID.url || VID.n < 10) { st('Charge d\'abord une vidéo.'); return; }
+    if (mode === 'sprint') return;
+    if (VID.n > 700) { st('Vidéo trop longue (' + VID.n + ' images) : coupe-la autour du saut (moins de 700 images).'); return; }
+    const W = 224, H = Math.max(8, Math.round(W * (v.videoHeight || 9) / (v.videoWidth || 16)));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    let keep; const fps = fileFps(), n = VID.n, fr = []; keep = VID.frame; const btn = document.getElementById('vidAuto');
+    VID.busy = true; btn.disabled = true; clearTimeout(vidDog); vidPending = null;
+    try {
+        v.pause();
+        const grab = () => {
+            cx.drawImage(v, 0, 0, W, H);
+            const d = cx.getImageData(0, 0, W, H).data, rgb = new Uint8Array(W * H * 3);
+            for (let p = 0, q = 0; p < d.length; p += 4) { rgb[q++] = d[p]; rgb[q++] = d[p + 1]; rgb[q++] = d[p + 2]; }
+            return rgb;
+        };
+        // 1) lecture normale (rapide) ; 2) les images manquantes sont lues une par une
+        if (v.requestVideoFrameCallback) {
+            await vidSeekWait(0.5 / fps);
+            await new Promise(res => {
+                let last = performance.now(), guard;
+                const end = () => { clearInterval(guard); v.removeEventListener('ended', end); v.pause(); res(); };
+                const cb = (now, meta) => {
+                    last = performance.now();
+                    const i = Math.round(meta.mediaTime * fps - 0.5);
+                    if (i >= 0 && i < n && !fr[i]) fr[i] = grab();
+                    if (i % 5 === 0) st('Lecture des images… ' + Math.round(100 * Math.max(0, i) / n) + ' %');
+                    if (v.ended || i >= n - 1) end(); else v.requestVideoFrameCallback(cb);
+                };
+                guard = setInterval(() => { if (performance.now() - last > 3000) end(); }, 500);
+                v.addEventListener('ended', end);
+                v.playbackRate = 1; v.requestVideoFrameCallback(cb);
+                v.play().catch(end);
+            });
+            v.playbackRate = 1;
+        }
+        for (let i = 0; i < n; i++) {
+            if (fr[i]) continue;
+            await vidSeekWait((i + 0.5) / fps);
+            fr[i] = grab();
+            if (i % 5 === 0) st('Lecture des images… ' + Math.round(100 * i / n) + ' %');
+        }
+        st('Analyse du mouvement du pied…');
+        await new Promise(r => setTimeout(r, 30));
+        const ys = vidFootBottoms(fr, W, H);
+        const ev = vidFootEvents(ys, H, Math.round(0.9 * capFps()));
+        if (!ev) { st('Aucun saut net détecté (caméra fixe, pied visible, fond stable). Place les marques à la main.'); }
+        else {
+            VID.marks = new Array(10).fill(null);
+            if (mode === 'rsi') { VID.marks[0] = ev.contact; VID.marks[1] = ev.takeoff; VID.marks[2] = ev.landing; }
+            else { VID.marks[0] = ev.takeoff; VID.marks[1] = ev.landing; }
+            st('Marques placées automatiquement. Vérifie chacune avec « Aller » et corrige-la image par image si besoin.');
+            keep = VID.marks[0];
+        }
+    } catch (e) {
+        st('Analyse impossible sur cette vidéo : ' + (e && e.message ? e.message : e));
+    } finally {
+        VID.busy = false; btn.disabled = false;
+        vidSeek(keep); vidRenderMarks(); videoCompute();
+    }
+}
 function vidRecount() {
     const v = vidEl(), fps = fileFps();
     VID.n = (isFinite(v.duration) && isFinite(fps)) ? Math.floor(v.duration * fps) : 0;
