@@ -286,6 +286,7 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
             <div class="input-group"><label>Test</label>
                 <select id="jTest">
                     <option value="cmj">CMJ</option>
+                    <option value="cmja">CMJ avec bras</option>
                     <option value="sj">Squat jump</option>
                     <option value="rsi">Drop jump (RSI)</option>
                 </select>
@@ -627,6 +628,7 @@ function calculFV() {
 /* ---------- Sauts ---------- */
 const JTESTS = {
     cmj: { note: 'Saut vertical avec contre-mouvement, mains aux hanches. Fais 3 essais.', t: ['Meilleur (cm)', 'Moyenne (cm)', 'Variabilité CV (%)'] },
+    cmja: { note: 'Saut vertical avec contre-mouvement et élan des bras. Garde la même technique de bras à chaque essai. Fais 3 essais.', t: ['Meilleur (cm)', 'Moyenne (cm)', 'Variabilité CV (%)'] },
     sj:  { note: 'Saut vertical parti d\'une flexion tenue, sans contre-mouvement. Fais 3 essais.', t: ['Meilleur (cm)', 'Moyenne (cm)', 'Variabilité CV (%)'] },
     rsi: { note: 'Chute d\'un banc puis rebond le plus haut et le plus bref possible. Garde la même hauteur de chute. Pour chaque essai : hauteur (ou temps de vol) et temps de contact.', t: ['RSI max (m/s)', 'RSI moyen (m/s)', 'Contact moyen (ms)'] }
 };
@@ -670,7 +672,8 @@ function calculJumps() {
             const s = trialStats(hs), v = Math.sqrt(2 * G * s.best / 100), data = { H: s.best, Hmoy: s.mean, CV: s.cv, V: v };
             setText('jT1v', fmt(s.best, 1)); setText('jT2v', fmt(s.mean, 1)); setText('jT3v', fmt(s.cv, 1));
             setText('jD1', 'Vitesse de décollage (meilleur essai) : ' + fmt(v, 2) + ' m/s');
-            if (m > 0) {
+            if (t === 'cmja') setText('jD2', 'Puissance non estimée : la formule de Sayers ne s\'applique pas avec les bras.');
+            else if (m > 0) {
                 const P = sayersPeak(t, s.best, m); data.Ppic = P;
                 setText('jD2', 'Puissance pic estimée (Sayers, ' + t.toUpperCase() + ') : ' + fmt(P, 0) + ' W (' + fmt(P / m, 1) + ' W/kg)');
             } else setText('jD2', 'Renseigne la masse de l\'athlète pour la puissance estimée.');
@@ -1062,7 +1065,7 @@ function useVideoResult() {
     } else {
         const jt = document.getElementById('jTest'), jm = document.getElementById('jMode');
         if (r.mode === 'rsi') jt.value = 'rsi';
-        else if (jt.value !== 'cmj' && jt.value !== 'sj') jt.value = 'cmj';
+        else if (jt.value !== 'cmj' && jt.value !== 'sj' && jt.value !== 'cmja') jt.value = 'cmj';
         if (jm.value !== 't') { clearJumpInputs(); jm.value = 't'; }
         jumpUI();
         let k = 1;
@@ -1135,14 +1138,21 @@ const ROWS = [
     { k: 'Hauteur', n: 'Hauteur (drop jump)', u: 'cm', g: 'react', b: 'max', d: 1, x: 16 },
     { k: 'RSI droit', u: 'm/s', g: 'react', b: 'max', d: 2, x: 17 },
     { k: 'RSI gauche', u: 'm/s', g: 'react', b: 'max', d: 2, x: 18 },
+    { k: 'CMJ bras', n: 'CMJ avec bras', u: 'cm', g: 'vert', b: 'max', d: 1, x: null },
     { k: 'Squat jump', u: 'cm', g: 'vert', b: 'max', d: 1, x: 10 },
     { k: 'CMJ', u: 'cm', g: 'vert', b: 'max', d: 1, x: 11 },
     { k: 'Ratio CMJ / SJ', u: '', g: 'vert', b: 'max', d: 2, x: 12, der: c => div(c('CMJ'), c('Squat jump')) },
     { k: 'Broad jump', u: 'm', g: 'horiz', b: 'max', d: 2, x: 4 },
     { k: 'Single-leg BJ', u: 'm', g: 'horiz', b: 'max', d: 2, x: 5 },
     { k: 'Ratio SLBJ / BJ', u: '', g: 'horiz', b: 'max', d: 2, x: 6, der: c => div(c('Single-leg BJ'), c('Broad jump')) },
-    { k: 'Hop BJ', u: 'm', g: 'horiz', b: 'max', d: 2, x: 7 },
-    { k: 'Hop SLBJ', u: 'm', g: 'horiz', b: 'max', d: 2, x: 8 },
+    { k: 'Double BJ', u: 'm', g: 'horiz', b: 'max', d: 2, x: null },
+    { k: 'Ratio Double BJ / BJ', u: '', g: 'horiz', b: 'max', d: 2, x: null, der: c => div(c('Double BJ'), c('Broad jump')) },
+    { k: 'Double SLBJ droit', u: 'm', g: 'horiz', b: 'max', d: 2, x: null },
+    { k: 'Double SLBJ gauche', u: 'm', g: 'horiz', b: 'max', d: 2, x: null },
+    { k: 'Symétrie double SLBJ', u: '%', g: 'horiz', b: 'max', d: 0, x: null, der: c => sym(c('Double SLBJ droit'), c('Double SLBJ gauche')) },
+    { k: 'Triple hop droit', u: 'm', g: 'horiz', b: 'max', d: 2, x: null },
+    { k: 'Triple hop gauche', u: 'm', g: 'horiz', b: 'max', d: 2, x: null },
+    { k: 'Symétrie triple hop', u: '%', g: 'horiz', b: 'max', d: 0, x: null, der: c => sym(c('Triple hop droit'), c('Triple hop gauche')) },
     { k: 'Bulgarian split squat - charge (6 reps)', n: 'Bulgarian split squat', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 28 },
     { k: 'Bulgarian split squat - % poids de corps', n: 'Bulgarian · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 29, der: c => pcw(c('Bulgarian split squat - charge (6 reps)'), c) },
     { k: 'SL RDL - charge (6 reps)', n: 'SL RDL', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 30 },
@@ -1161,6 +1171,7 @@ const ROWS = [
 const XL_ORDER = ['x'];   // lignes Excel de 4 à 35
 let S = { v: {}, phase: {}, rec: {}, custom: [] };   // v[clé][date] = nombre
 
+function sym(a, b) { return (a != null && b != null && a > 0 && b > 0) ? Math.min(a, b) / Math.max(a, b) * 100 : null; }
 function div(a, b) { return (a != null && b != null && b > 0) ? a / b : null; }
 function pcw(load, c) { const w = c('Poids de corps'); return (load != null && w != null && w > 0) ? load / w * 100 : null; }
 function allRows() { return ROWS.concat(S.custom || []); }
@@ -1385,7 +1396,7 @@ function renderDash() {
     }
     const last = dates[dates.length - 1], ph = currentPhase();
     const inP = dates.filter(inR), segs = phaseSegs();
-    let opts = '<option value="all">Toute la période (' + dates.length + ' séances)</option>' +
+    let opts = '<option value="all">Toute la période (' + dates.length + ' séance' + (dates.length > 1 ? 's' : '') + ')</option>' +
         segs.map((g, i) => '<option value="p' + i + '">' + esc(g.label) + ' · ' + fDate(g.from) + ' → ' + fDate(g.to) + '</option>').join('') +
         '<option value="d30">30 derniers jours</option><option value="d90">90 derniers jours</option><option value="custom">Dates personnalisées…</option>';
     const curV = PERIOD.m === 'phase' ? 'p' + PERIOD.i : PERIOD.m === 'days' ? 'd' + PERIOD.n : PERIOD.m;
@@ -1568,6 +1579,7 @@ function resultCells(key) {
     if (key === 'rast' || key === 'vma') return v.cells;
     if (key === 'fv') return { 'V0': round(v.V0, 2), 'F0': round(v.F0, 2), 'Pmax': round(v.Pmax, 1) };
     if (L.test === 'cmj') return { 'CMJ': round(v.H, 1) };
+    if (L.test === 'cmja') return { 'CMJ bras': round(v.H, 1) };
     if (L.test === 'sj') return { 'Squat jump': round(v.H, 1) };
     const leg = v.Leg || 0;
     if (leg === 1) return { 'RSI droit': round(v.RSI, 2) };
@@ -1688,6 +1700,7 @@ function extractXls(cells) {
         if (L.indexOf('phase') === 0) { cols.forEach(cc => { const x = C(cc.c, r); if (typeof x === 'string' && x.trim()) out.phase[cc.d] = x.trim(); }); continue; }
         const unit = C(2, r);
         if (unit == null && !Object.keys(vals).length) { const g = grpMap.find(x => L.indexOf(x[0]) >= 0); if (g) grp = g[1]; continue; }
+        if (L === normL('Hop BJ') || L === normL('Hop SLBJ')) continue;           // lignes retirées du suivi
         if (L.indexOf('ratio') === 0 || L.indexOf('% poids') >= 0) continue;   // lignes calculées par l'appli
         const kr = known[L], ar = C(27, r);
         if (kr) { if (kr.der) continue; if (Object.keys(vals).length) { out.v[kr.k] = vals; out.rowsFound++; } if (typeof ar === 'number') out.rec[kr.k] = ar; }
