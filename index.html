@@ -109,6 +109,23 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
 .group-h::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mcard { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 13px 13px 11px; cursor: pointer; color: var(--ink); display: flex; flex-direction: column; gap: 4px; min-width: 0; transition: border-color .15s, transform .1s; }
+.crow { display: grid; grid-template-columns: 1fr auto 40px; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.crow:first-of-type { margin-top: 10px; }
+.cmain { background: none; border: 0; text-align: left; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 1px; padding: 0; min-width: 0; }
+.cmain b { font-size: 1.15rem; }
+.cmain span, .cmain i { color: var(--mute); font-size: 0.8rem; font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+.cw { font-size: 0.85rem; text-align: right; display: flex; flex-direction: column; }
+.cw.windy { color: #d9480f; font-weight: 600; }
+.cw small { font-size: 0.7rem; }
+.cdel { padding: 0; min-height: 36px; width: 36px; }
+.mcard.pair { grid-column: span 2; cursor: default; }
+.mcard.pair:active { transform: none; }
+.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mhalf { background: none; border: 0; padding: 0; text-align: left; font: inherit; color: var(--ink); display: flex; flex-direction: column; gap: 4px; min-width: 0; cursor: pointer; }
+.symrow { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 0.82rem; }
+.symrow i { color: var(--mute); font-style: normal; font-size: 0.74rem; }
+.symrow.ok b { color: #2f9e44; }
+.symrow.warn b { color: #d9480f; }
 .mcard:active { transform: scale(.98); }
 .mcard:hover { border-color: var(--mute); }
 .mc-l { font-size: 0.74rem; font-weight: 800; color: var(--mute); text-transform: uppercase; letter-spacing: 0.05em; line-height: 1.2; min-height: 1.8em; }
@@ -148,7 +165,12 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
 .dtable .ph { color: var(--mute); font-size: 0.76rem; }
 
 /* ---- séance ---- */
-.fgroup { margin-top: 16px; }
+.fgroup { margin-top: 12px; padding-top: 12px; padding-bottom: 12px; }
+.fgroup summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
+.fgroup summary::-webkit-details-marker { display: none; }
+.fgroup summary .eyebrow::after { content: ' ▾'; }
+.fgroup[open] summary { margin-bottom: 6px; }
+.fgroup .cnt { color: var(--accent, #e4572e); font-size: 0.78rem; font-weight: 600; }
 .frow { display: grid; grid-template-columns: 1fr 96px 34px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
 .frow:last-child { border-bottom: 0; }
 .frow input { text-align: right; min-height: 40px; padding: 6px 8px; font-size: 16px; }
@@ -211,6 +233,7 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
     <button data-go="dash" class="active"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Tableau</button>
     <button data-go="mesurer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M9 2h6"/></svg>Mesurer</button>
     <button data-go="seance"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16M12 14v4M10 16h4"/></svg>Séance</button>
+    <button data-go="course"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h13l-3 4 3 4H5"/></svg>Courses</button>
     <button data-go="data"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>Données</button>
 </nav>
 
@@ -271,7 +294,8 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
         <p class="note kbd" style="margin-top:8px">Clavier : ← → image par image (Maj = ±10) · Espace lecture · M marquer la prochaine marque · + / − / 0 zoom.</p>
         </div><div class="vright card">
         <h2 class="h2" style="margin-top:0">Marques</h2>
-        <div id="vidAutoWrap"><button class="btn" id="vidAuto">Détecter automatiquement</button><p class="note" id="vidAutoSt" style="margin-top:4px">Place les marques (impact, décollage, atterrissage) tout seul ; tu les ajustes ensuite.</p></div>
+        <div id="vidAutoWrap"><button class="btn" id="vidAuto">Détecter automatiquement</button><canvas id="vidCurve" height="70" style="display:none;width:100%;height:70px;margin-top:6px;border-radius:8px;background:var(--card2,#f4f1ea);touch-action:manipulation"></canvas>
+        <p class="note" id="vidAutoSt" style="margin-top:4px">Place les marques (impact, décollage, atterrissage) tout seul ; tu les ajustes ensuite.</p></div>
         <div id="vidMarks"></div>
         <div class="result" id="vidOut"></div>
         <div class="warn" id="vidWarn"></div>
@@ -419,6 +443,22 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
 </section>
 
 <!-- ============ DONNÉES ============ -->
+<section id="s-course" class="screen">
+    <div class="card">
+        <h2 class="h2" id="cTitle">Ajouter une course</h2>
+        <div class="row2">
+            <div class="input-group"><label>Date</label><input type="date" id="cDate"></div>
+            <div class="input-group"><label>Épreuve</label><input type="text" id="cEv" list="cEvList" placeholder="100 m" autocomplete="off"><datalist id="cEvList"><option value="60 m"><option value="100 m"><option value="150 m"><option value="200 m"><option value="300 m"><option value="400 m"><option value="100 m haies"><option value="110 m haies"><option value="4 x 100 m"></datalist></div>
+            <div class="input-group"><label>Temps (s)</label><input type="text" inputmode="decimal" id="cT" placeholder="10,85"></div>
+            <div class="input-group"><label>Vent (m/s)</label><input type="text" inputmode="decimal" id="cW" placeholder="+1,2"></div>
+        </div>
+        <div class="input-group"><label>Compétition / lieu</label><input type="text" id="cWhere" placeholder="ex : Meeting de Lyon, finale"></div>
+        <div class="input-group"><label>Note</label><input type="text" id="cNote" placeholder="ex : bon départ, blessure ressentie…"></div>
+        <div class="btnrow"><button class="btn" id="cSave">Enregistrer la course</button><button class="btn sec" id="cCancel" style="display:none">Annuler</button></div>
+        <p class="note" id="cMsg" style="margin-top:8px"></p>
+    </div>
+    <div id="cBody"></div>
+</section>
 <section id="s-data" class="screen">
     <div class="card">
         <h2>Athlète</h2>
@@ -902,10 +942,25 @@ function vidFootEvents(ys, H, win) {
     const med = (a, b) => { const w = y5.slice(a, b).sort((p, q) => p - q); return w[w.length >> 1]; };
     const c0 = segs[best - 1], l0 = segs[best + 1];
     const pc = med(c0.a + ((c0.b - c0.a) >> 1), c0.b), pl = med(l0.a + ((l0.b - l0.a) >> 1), l0.b);
-    let contact = c0.a; while (contact < c0.b - 1 && y5[contact] < pc - tol) contact++;
+    const tolC = Math.max(0.8, 0.025 * A);
+    let contact = c0.a; while (contact < c0.b - 1 && y5[contact] < pc - tolC) contact++;
     let takeoff = c0.b; while (takeoff > contact + 1 && y5[takeoff - 1] < pc - tol) takeoff--;
     let landing = l0.a; while (landing < l0.b - 1 && y5[landing] < pl - tol) landing++;
     return { contact: contact, takeoff: takeoff, landing: landing, amp: A, y: y5 };
+}
+function vidDrawCurve() {
+    const cv = document.getElementById('vidCurve'), y = VID.curve;
+    if (!y || !y.length) { cv.style.display = 'none'; return; }
+    cv.style.display = 'block';
+    const W = cv.clientWidth || 300, H = 70, dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    let lo = Math.min.apply(null, y), hi = Math.max.apply(null, y); if (hi - lo < 1) hi = lo + 1;
+    const X = i => 4 + (W - 8) * i / (y.length - 1), Y = v => 6 + (H - 12) * (v - lo) / (hi - lo);
+    g.strokeStyle = '#5b6370'; g.lineWidth = 1.5; g.beginPath();
+    y.forEach((v, i) => { if (i) g.lineTo(X(i), Y(v)); else g.moveTo(X(i), Y(v)); }); g.stroke();
+    const cols = ['#e4572e', '#2a7de1', '#2f9e44', '#9c36b5'];
+    (VID.marks || []).forEach((m, k) => { if (m == null) return; g.strokeStyle = cols[k % 4]; g.lineWidth = 2; g.beginPath(); g.moveTo(X(m), 0); g.lineTo(X(m), H); g.stroke(); });
 }
 async function vidAuto() {
     const st = id => setText('vidAutoSt', id), v = vidEl(), mode = vidMode();
@@ -956,13 +1011,13 @@ async function vidAuto() {
         await new Promise(r => setTimeout(r, 30));
         const ys = vidFootBottoms(fr, W, H);
         const ev = vidFootEvents(ys, H, Math.round(0.9 * capFps()));
-        if (!ev) { st('Aucun saut net détecté (caméra fixe, pied visible, fond stable). Place les marques à la main.'); }
+        if (!ev) { VID.curve = null; st('Aucun saut net détecté (caméra fixe, pied visible, fond stable). Place les marques à la main.'); }
         else {
             VID.marks = new Array(10).fill(null);
             if (mode === 'rsi') { VID.marks[0] = ev.contact; VID.marks[1] = ev.takeoff; VID.marks[2] = ev.landing; }
             else { VID.marks[0] = ev.takeoff; VID.marks[1] = ev.landing; }
             st('Marques placées automatiquement. Vérifie chacune avec « Aller » et corrige-la image par image si besoin.');
-            keep = VID.marks[0];
+            keep = VID.marks[0]; VID.curve = ev.y;
         }
     } catch (e) {
         st('Analyse impossible sur cette vidéo : ' + (e && e.message ? e.message : e));
@@ -982,6 +1037,7 @@ function camSummary() {
     setText('camSum', 'Caméra : ' + (isFinite(c) ? c : '?') + ' img/s' + (document.getElementById('vidSlow').checked && isFinite(f) ? ' · fichier lu à ' + f : ''));
 }
 function vidRenderMarks() {
+    vidDrawCurve();
     camSummary();
     const labs = vidLabels(), fps = fileFps();
     let html = '', nextIdx = labs.findIndex((_, i) => VID.marks[i] == null);
@@ -1126,50 +1182,56 @@ const GROUPS = [
 ];
 /* k = libellé exact de la feuille Excel ; x = numéro de ligne Excel ; b = sens de progression (max, min, none) ; d = décimales */
 const ROWS = [
-    { k: '10 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 20 },
-    { k: '30 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 21 },
-    { k: '30 m lancé', u: 's', g: 'sprint', b: 'min', d: 2, x: 22 },
-    { k: 'Vitesse sur le 30 m lancé', n: 'Vitesse 30 m lancé', u: 'km/h', g: 'sprint', b: 'max', d: 1, x: 23 },
-    { k: '35 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 26 },
-    { k: '60 m', u: 's', g: 'sprint', b: 'min', d: 2, x: 24 },
-    { k: '100 m', u: 's', g: 'sprint', b: 'min', d: 2, x: 25 },
-    { k: 'RSI', u: 'm/s', g: 'react', b: 'max', d: 2, x: 14 },
-    { k: 'Temps de contact', u: 's', g: 'react', b: 'min', d: 3, x: 15 },
-    { k: 'Hauteur', n: 'Hauteur (drop jump)', u: 'cm', g: 'react', b: 'max', d: 1, x: 16 },
-    { k: 'RSI droit', u: 'm/s', g: 'react', b: 'max', d: 2, x: 17 },
-    { k: 'RSI gauche', u: 'm/s', g: 'react', b: 'max', d: 2, x: 18 },
-    { k: 'CMJ bras', n: 'CMJ avec bras', u: 'cm', g: 'vert', b: 'max', d: 1, x: null },
-    { k: 'Squat jump', u: 'cm', g: 'vert', b: 'max', d: 1, x: 10 },
-    { k: 'CMJ', u: 'cm', g: 'vert', b: 'max', d: 1, x: 11 },
-    { k: 'Ratio CMJ / SJ', u: '', g: 'vert', b: 'max', d: 2, x: 12, der: c => div(c('CMJ'), c('Squat jump')) },
+    { k: '10 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 33 },
+    { k: '30 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 34 },
+    { k: '30 m lancé', u: 's', g: 'sprint', b: 'min', d: 2, x: 35 },
+    { k: 'Vitesse sur le 30 m lancé', n: 'Vitesse 30 m lancé', u: 'km/h', g: 'sprint', b: 'max', d: 1, x: 36, der: c => { const t = c('30 m lancé'); return t != null && t > 0 ? 30 / t * 3.6 : null; } },
+    { k: '35 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 39 },
+    { k: '60 m', u: 's', g: 'sprint', b: 'min', d: 2, x: 37 },
+    { k: '100 m', u: 's', g: 'sprint', b: 'min', d: 2, x: 38 },
+    { k: 'RSI', u: 'm/s', g: 'react', b: 'max', d: 2, x: 22 },
+    { k: 'Temps de contact', u: 's', g: 'react', b: 'min', d: 3, x: 23 },
+    { k: 'Hauteur', n: 'Hauteur (drop jump)', u: 'cm', g: 'react', b: 'max', d: 1, x: 24 },
+    { k: 'RSI droit', u: 'm/s', g: 'react', b: 'max', d: 2, x: 25 },
+    { k: 'Temps de contact droit', u: 's', g: 'react', b: 'min', d: 3, x: 26 },
+    { k: 'Hauteur droit', n: 'Hauteur droit (drop jump)', u: 'cm', g: 'react', b: 'max', d: 1, x: 27 },
+    { k: 'RSI gauche', u: 'm/s', g: 'react', b: 'max', d: 2, x: 28 },
+    { k: 'Temps de contact gauche', u: 's', g: 'react', b: 'min', d: 3, x: 29 },
+    { k: 'Hauteur gauche', n: 'Hauteur gauche (drop jump)', u: 'cm', g: 'react', b: 'max', d: 1, x: 30 },
+    { k: 'Symétrie RSI', u: '%', g: 'react', b: 'max', d: 0, x: 31, der: c => sym(c('RSI droit'), c('RSI gauche')) },
+    { k: 'Squat jump', u: 'cm', g: 'vert', b: 'max', d: 1, x: 17 },
+    { k: 'CMJ', u: 'cm', g: 'vert', b: 'max', d: 1, x: 18 },
+    { k: 'CMJ bras', n: 'CMJ avec bras', u: 'cm', g: 'vert', b: 'max', d: 1, x: 19 },
+    { k: 'Ratio CMJ / SJ', u: '', g: 'vert', b: 'max', d: 2, x: 20, der: c => div(c('CMJ'), c('Squat jump')) },
     { k: 'Broad jump', u: 'm', g: 'horiz', b: 'max', d: 2, x: 4 },
-    { k: 'Single-leg BJ', u: 'm', g: 'horiz', b: 'max', d: 2, x: 5 },
-    { k: 'Ratio SLBJ / BJ', u: '', g: 'horiz', b: 'max', d: 2, x: 6, der: c => div(c('Single-leg BJ'), c('Broad jump')) },
-    { k: 'Double BJ', u: 'm', g: 'horiz', b: 'max', d: 2, x: null },
-    { k: 'Ratio Double BJ / BJ', u: '', g: 'horiz', b: 'max', d: 2, x: null, der: c => div(c('Double BJ'), c('Broad jump')) },
-    { k: 'Double SLBJ droit', u: 'm', g: 'horiz', b: 'max', d: 2, x: null },
-    { k: 'Double SLBJ gauche', u: 'm', g: 'horiz', b: 'max', d: 2, x: null },
-    { k: 'Symétrie double SLBJ', u: '%', g: 'horiz', b: 'max', d: 0, x: null, der: c => sym(c('Double SLBJ droit'), c('Double SLBJ gauche')) },
-    { k: 'Triple hop droit', u: 'm', g: 'horiz', b: 'max', d: 2, x: null },
-    { k: 'Triple hop gauche', u: 'm', g: 'horiz', b: 'max', d: 2, x: null },
-    { k: 'Symétrie triple hop', u: '%', g: 'horiz', b: 'max', d: 0, x: null, der: c => sym(c('Triple hop droit'), c('Triple hop gauche')) },
-    { k: 'Bulgarian split squat - charge (6 reps)', n: 'Bulgarian split squat', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 28 },
-    { k: 'Bulgarian split squat - % poids de corps', n: 'Bulgarian · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 29, der: c => pcw(c('Bulgarian split squat - charge (6 reps)'), c) },
-    { k: 'SL RDL - charge (6 reps)', n: 'SL RDL', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 30 },
-    { k: 'SL RDL - % poids de corps', n: 'SL RDL · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 31, der: c => pcw(c('SL RDL - charge (6 reps)'), c) },
-    { k: 'SL Extension mollet - charge (10 reps)', n: 'Extension mollet unilatérale', sub: '10 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 32 },
-    { k: 'Nordic - angle atteint', n: 'Nordic · angle atteint', u: '°', g: 'force', b: 'max', d: 0, x: 33 },
-    { k: 'VMA', u: 'km/h', g: 'endu', b: 'max', d: 1, x: null },
-    { k: 'RAST - puissance moyenne', n: 'RAST · puissance moyenne', u: 'W', g: 'endu', b: 'max', d: 0, x: null },
-    { k: 'RAST - puissance max', n: 'RAST · puissance max', u: 'W', g: 'endu', b: 'max', d: 0, x: null },
-    { k: 'RAST - indice de fatigue', n: 'RAST · indice de fatigue', u: 'W/s', g: 'endu', b: 'min', d: 1, x: null },
-    { k: 'Poids de corps', u: 'kg', g: 'corps', b: 'none', d: 1, x: 35 },
+    { k: 'Single-leg BJ droit', u: 'm', g: 'horiz', b: 'max', d: 2, x: 7 },
+    { k: 'Single-leg BJ gauche', u: 'm', g: 'horiz', b: 'max', d: 2, x: 8 },
+    { k: 'Symétrie SLBJ', u: '%', g: 'horiz', b: 'max', d: 0, x: 9, der: c => sym(c('Single-leg BJ droit'), c('Single-leg BJ gauche')) },
+    { k: 'Double BJ', u: 'm', g: 'horiz', b: 'max', d: 2, x: 5 },
+    { k: 'Ratio Double BJ / BJ', u: '', g: 'horiz', b: 'max', d: 2, x: 6, der: c => div(c('Double BJ'), c('Broad jump')) },
+    { k: 'Double SLBJ droit', u: 'm', g: 'horiz', b: 'max', d: 2, x: 10 },
+    { k: 'Double SLBJ gauche', u: 'm', g: 'horiz', b: 'max', d: 2, x: 11 },
+    { k: 'Symétrie double SLBJ', u: '%', g: 'horiz', b: 'max', d: 0, x: 12, der: c => sym(c('Double SLBJ droit'), c('Double SLBJ gauche')) },
+    { k: 'Triple hop droit', u: 'm', g: 'horiz', b: 'max', d: 2, x: 13 },
+    { k: 'Triple hop gauche', u: 'm', g: 'horiz', b: 'max', d: 2, x: 14 },
+    { k: 'Symétrie triple hop', u: '%', g: 'horiz', b: 'max', d: 0, x: 15, der: c => sym(c('Triple hop droit'), c('Triple hop gauche')) },
+    { k: 'Bulgarian split squat - charge (6 reps)', n: 'Bulgarian split squat', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 46 },
+    { k: 'Bulgarian split squat - % poids de corps', n: 'Bulgarian · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 47, der: c => pcw(c('Bulgarian split squat - charge (6 reps)'), c) },
+    { k: 'SL RDL - charge (6 reps)', n: 'SL RDL', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 48 },
+    { k: 'SL RDL - % poids de corps', n: 'SL RDL · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 49, der: c => pcw(c('SL RDL - charge (6 reps)'), c) },
+    { k: 'SL Extension mollet - charge (10 reps)', n: 'Extension mollet unilatérale', sub: '10 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 50 },
+    { k: 'Nordic - angle atteint', n: 'Nordic · angle atteint', u: '°', g: 'force', b: 'max', d: 0, x: 51 },
+    { k: 'VMA', u: 'km/h', g: 'endu', b: 'max', d: 1, x: 41 },
+    { k: 'RAST - puissance moyenne', n: 'RAST · puissance moyenne', u: 'W', g: 'endu', b: 'max', d: 0, x: 42 },
+    { k: 'RAST - puissance max', n: 'RAST · puissance max', u: 'W', g: 'endu', b: 'max', d: 0, x: 43 },
+    { k: 'RAST - indice de fatigue', n: 'RAST · indice de fatigue', u: 'W/s', g: 'endu', b: 'min', d: 1, x: 44 },
+    { k: 'Poids de corps', u: 'kg', g: 'corps', b: 'none', d: 1, x: 53 },
     { k: 'V0', u: 'm/s', g: 'fv', b: 'max', d: 2, x: null },
     { k: 'F0', u: 'N/kg', g: 'fv', b: 'max', d: 2, x: null },
     { k: 'Pmax', u: 'W/kg', g: 'fv', b: 'max', d: 1, x: null }
 ];
 const XL_ORDER = ['x'];   // lignes Excel de 4 à 35
-let S = { v: {}, phase: {}, rec: {}, custom: [] };   // v[clé][date] = nombre
+let S = { v: {}, phase: {}, rec: {}, custom: [], races: [] };   // v[clé][date] = nombre
 
 function sym(a, b) { return (a != null && b != null && a > 0 && b > 0) ? Math.min(a, b) / Math.max(a, b) * 100 : null; }
 function div(a, b) { return (a != null && b != null && b > 0) ? a / b : null; }
@@ -1185,8 +1247,12 @@ function nf(x, d) { return (x == null || !isFinite(x)) ? '-' : x.toLocaleString(
 
 function loadS() {
     const d = lsGet('perf_suivi', null);
-    if (d && d.v) S = { v: d.v || {}, phase: d.phase || {}, rec: d.rec || {}, custom: d.custom || [] };
+    if (d && d.v) S = { v: d.v || {}, phase: d.phase || {}, rec: d.rec || {}, custom: d.custom || [], races: d.races || [] };
     migrateOld();
+    if (S.v['Single-leg BJ']) {                                // ancienne ligne sans jambe : copiée des deux côtés
+        ['Single-leg BJ droit', 'Single-leg BJ gauche'].forEach(k => { S.v[k] = Object.assign({}, S.v['Single-leg BJ'], S.v[k] || {}); });
+        delete S.v['Single-leg BJ']; saveS();
+    }
 }
 function saveS() { return lsSet('perf_suivi', S); }
 function allDates() {
@@ -1328,7 +1394,7 @@ function whoRefresh() {
 /* =====================================================================
    NAVIGATION
    ===================================================================== */
-const TITLES = { dash: 'Tableau de bord', mesurer: 'Mesurer', seance: 'Séance', data: 'Données' };
+const TITLES = { dash: 'Tableau de bord', mesurer: 'Mesurer', seance: 'Séance', course: 'Courses', data: 'Données' };
 let CUR = 'dash';
 function go(id) {
     CUR = id;
@@ -1337,6 +1403,7 @@ function go(id) {
     setText('scrTitle', TITLES[id]);
     if (id !== 'mesurer' && VID.url && !vidEl().paused) vidPlayToggle();
     if (id === 'dash') renderDash();
+    if (id === 'course') { if (!document.getElementById('cDate').value) document.getElementById('cDate').value = todayStr(); renderCourse(); }
     if (id === 'seance') { if (!document.getElementById('sDate').value) document.getElementById('sDate').value = todayStr(); loadForm(); }
     closeSheet();
     window.scrollTo({ top: 0 });
@@ -1372,6 +1439,28 @@ function sparkSvg(pts, trendCls) {
     return '<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none"><polyline points="' + path + '" fill="none" style="stroke:var(--mute)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
            '<circle cx="' + X(v.length - 1).toFixed(1) + '" cy="' + Y(v[v.length - 1]).toFixed(1) + '" r="3.2" style="fill:var(--acc)"/></svg>';
 }
+const PAIRS = [
+    { n: 'RSI', d: 'RSI droit', g: 'RSI gauche', s: 'Symétrie RSI' },
+    { n: 'Temps de contact', d: 'Temps de contact droit', g: 'Temps de contact gauche' },
+    { n: 'Hauteur (drop jump)', d: 'Hauteur droit', g: 'Hauteur gauche' },
+    { n: 'Single-leg BJ', d: 'Single-leg BJ droit', g: 'Single-leg BJ gauche', s: 'Symétrie SLBJ' },
+    { n: 'Double SLBJ', d: 'Double SLBJ droit', g: 'Double SLBJ gauche', s: 'Symétrie double SLBJ' },
+    { n: 'Triple hop', d: 'Triple hop droit', g: 'Triple hop gauche', s: 'Symétrie triple hop' }
+];
+function chipHtml(r, st) {
+    const cls = trend(r, st.pct == null ? null : st.pct);
+    if (st.pct == null) return '<span class="chip flat">1ʳᵉ mesure <i>' + fDate(st.last.date) + '</i></span>';
+    return '<span class="chip ' + cls + '">' + (st.pct > 0 ? '▲' : st.pct < 0 ? '▼' : '■') + ' ' + (st.pct > 0 ? '+' : '') + nf(st.pct, Math.abs(st.pct) < 10 ? 1 : 0) + ' % <i>depuis le début</i></span>';
+}
+function pairCardHtml(P) {
+    const rd = rowOf(P.d), rg = rowOf(P.g), sd = stats(P.d), sg = stats(P.g), ss = P.s ? stats(P.s) : null;
+    const half = (lab, r, st, k) => st ? '<button class="mhalf" data-k="' + esc(k) + '"><span class="mc-l">' + lab + '</span><span class="mc-v"><b>' + nf(st.last.v, r.d) + '</b><small>' + esc(r.u) + '</small></span>' + chipHtml(r, st) + sparkSvg(st.s, trend(r, st.pct == null ? null : st.pct)) + '<span class="mc-f">Meilleur ' + nf(st.best, r.d) + ' · ' + st.n + ' mes.</span></button>'
+        : '<div class="mhalf"><span class="mc-l">' + lab + '</span><span class="mc-f">Pas de mesure</span></div>';
+    let foot = '';
+    if (ss && sd && sg) { const v = ss.last.v; foot = '<div class="symrow ' + (v >= 90 ? 'ok' : 'warn') + '">Symétrie : <b>' + nf(v, 0) + ' %</b> <i>(jambe faible / jambe forte · repère 90 %)</i></div>'; }
+    else if (sd && sg && !P.s) { const v = sym(sd.last.v, sg.last.v); if (v != null) foot = '<div class="symrow">Écart dernier : <b>' + nf(100 - v, 0) + ' %</b></div>'; }
+    return '<div class="mcard pair"><span class="mc-l">' + esc(P.n) + ' · droite | gauche</span><div class="halves">' + half('Droite', rd, sd, P.d) + half('Gauche', rg, sg, P.g) + '</div>' + foot + '</div>';
+}
 function cardHtml(r) {
     const st = stats(r.k); if (!st) return '';
     const cls = trend(r, st.pct == null ? null : st.pct);
@@ -1400,8 +1489,10 @@ function renderDash() {
         segs.map((g, i) => '<option value="p' + i + '">' + esc(g.label) + ' · ' + fDate(g.from) + ' → ' + fDate(g.to) + '</option>').join('') +
         '<option value="d30">30 derniers jours</option><option value="d90">90 derniers jours</option><option value="custom">Dates personnalisées…</option>';
     const curV = PERIOD.m === 'phase' ? 'p' + PERIOD.i : PERIOD.m === 'days' ? 'd' + PERIOD.n : PERIOD.m;
+    const lb = lsGet('perf_lastbackup', 0), age = lb ? Math.floor((Date.now() - lb) / 86400000) : null;
+    const bk = (age == null || age >= 30) ? '<div class="perbar" style="justify-content:space-between;margin-top:-4px"><span>' + (age == null ? 'Aucune sauvegarde de tes données.' : 'Dernière sauvegarde il y a ' + age + ' jours.') + '</span><button class="btn sec" style="width:auto;padding:5px 12px;min-height:0;font-size:0.8rem" onclick="exportBackup();renderDash()">Sauvegarder</button></div>' : '';
     let html = '<div class="hero"><div class="big">Dernière séance : ' + fDate(last, true) + '</div><div class="sub">' + dates.length + ' séance' + (dates.length > 1 ? 's' : '') + ' depuis le ' + fDate(dates[0], true) + '</div>' +
-        (ph ? '<span class="phase">Phase actuelle : <b>' + esc(ph.t) + '</b> · depuis le ' + fDate(ph.d) + '</span>' : '') + '</div>' +
+        (ph ? '<span class="phase">Phase actuelle : <b>' + esc(ph.t) + '</b> · depuis le ' + fDate(ph.d) + '</span>' : '') + '</div>' + bk +
         '<div class="perbar"><label for="perSel">Période</label><select id="perSel">' + opts.replace('value="' + curV + '"', 'value="' + curV + '" selected') + '</select>' +
         '<span class="pern">' + (range() ? inP.length + ' séance' + (inP.length > 1 ? 's' : '') : '') + '</span></div>' +
         (PERIOD.m === 'custom' ? '<div class="perbar"><label>Du</label><input type="date" id="perFrom" value="' + (range().from) + '"><label>au</label><input type="date" id="perTo" value="' + (range().to) + '"></div>' : '');
@@ -1412,7 +1503,13 @@ function renderDash() {
         groups.map(x => '<button data-f="' + x.g.id + '" class="' + (FILTER === x.g.id ? 'active' : '') + '">' + esc(x.g.label) + '</button>').join('') + '</div>';
     groups.forEach(x => {
         if (FILTER !== 'all' && FILTER !== x.g.id) return;
-        html += '<div class="group-h"><span class="eyebrow">' + esc(x.g.label) + '</span></div><div class="grid">' + x.rows.map(cardHtml).join('') + '</div>';
+        const skip = new Set(), cards = [];
+        x.rows.forEach(r => {
+            if (skip.has(r.k)) return;
+            const P = PAIRS.find(q => q.d === r.k || q.g === r.k || q.s === r.k);
+            if (P) { [P.d, P.g, P.s].forEach(k => k && skip.add(k)); cards.push(pairCardHtml(P)); } else cards.push(cardHtml(r));
+        });
+        html += '<div class="group-h"><span class="eyebrow">' + esc(x.g.label) + '</span></div><div class="grid">' + cards.join('') + '</div>';
     });
     el.innerHTML = html;
 }
@@ -1522,16 +1619,34 @@ function buildForm() {
     GROUPS.forEach(g => {
         const rows = allRows().filter(r => r.g === g.id && !r.der);
         if (!rows.length) return;
-        html += '<div class="card fgroup"><div class="eyebrow" style="margin-bottom:6px">' + esc(g.label) + '</div>' + rows.map(r =>
-            '<div class="frow"><div class="nm">' + esc(rName(r)) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</div><input type="text" inputmode="decimal" data-fk="' + esc(r.k) + '" aria-label="' + esc(rName(r)) + '"><span class="u">' + esc(r.u) + '</span></div>').join('') + '</div>';
+        html += '<details class="card fgroup" data-g="' + g.id + '"><summary><span class="eyebrow">' + esc(g.label) + '</span><span class="cnt"></span></summary>' + rows.map(r =>
+            '<div class="frow"><div class="nm">' + esc(rName(r)) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</div><input type="text" inputmode="decimal" data-fk="' + esc(r.k) + '" aria-label="' + esc(rName(r)) + '"><span class="u">' + esc(r.u) + '</span></div>').join('') + '</details>';
     });
     document.getElementById('sForm').innerHTML = html;
+}
+const FORM_OPEN = new Set();
+function formGroups() {
+    const gs = document.querySelectorAll('#sForm .fgroup'); let any = false;
+    gs.forEach(d => {
+        const n = Array.from(d.querySelectorAll('[data-fk]')).filter(i => i.value.trim() !== '').length;
+        d.querySelector('.cnt').textContent = n ? n + ' saisie' + (n > 1 ? 's' : '') : '';
+        if (n) any = true;
+    });
+    return any;
+}
+function formOpenState(fresh) {
+    const any = formGroups();
+    document.querySelectorAll('#sForm .fgroup').forEach((d, i) => {
+        const n = Array.from(d.querySelectorAll('[data-fk]')).some(x => x.value.trim() !== '');
+        if (fresh) d.open = n || FORM_OPEN.has(d.dataset.g) || (!any && i === 0);
+    });
 }
 function loadForm() {
     const date = document.getElementById('sDate').value;
     document.querySelectorAll('#sForm [data-fk]').forEach(i => { const v = rawCell(i.dataset.fk, date); i.value = v == null ? '' : String(v).replace('.', ','); });
     document.getElementById('sPhase').value = S.phase[date] || (date && currentPhase() && currentPhase().d <= date ? currentPhase().t : '');
     setText('sMsg', '');
+    formOpenState(true);
 }
 function saveForm() {
     const date = document.getElementById('sDate').value;
@@ -1550,7 +1665,7 @@ function saveForm() {
     else toast('Sauvegarde impossible dans ce navigateur');
 }
 function xlColumn(date) {
-    const lines = new Array(35).fill('');
+    const lines = new Array(53).fill('');
     const [y, m, d] = date.split('-'); lines[0] = d + '/' + m + '/' + y;
     lines[1] = S.phase[date] || '';
     ROWS.concat(S.custom || []).forEach(r => {
@@ -1582,8 +1697,8 @@ function resultCells(key) {
     if (L.test === 'cmja') return { 'CMJ bras': round(v.H, 1) };
     if (L.test === 'sj') return { 'Squat jump': round(v.H, 1) };
     const leg = v.Leg || 0;
-    if (leg === 1) return { 'RSI droit': round(v.RSI, 2) };
-    if (leg === 2) return { 'RSI gauche': round(v.RSI, 2) };
+    if (leg === 1) return { 'RSI droit': round(v.RSI, 2), 'Temps de contact droit': round(v.Contact / 1000, 3), 'Hauteur droit': round(v.H, 1) };
+    if (leg === 2) return { 'RSI gauche': round(v.RSI, 2), 'Temps de contact gauche': round(v.Contact / 1000, 3), 'Hauteur gauche': round(v.H, 1) };
     return { 'RSI': round(v.RSI, 2), 'Temps de contact': round(v.Contact / 1000, 3), 'Hauteur': round(v.H, 1) };
 }
 
@@ -1692,7 +1807,7 @@ function extractXls(cells) {
     const maxRow = Math.max(...Object.keys(cells).map(k => +k.split(',')[1]));
     let grp = 'corps';
     const known = {}; allRows().forEach(r => { known[normL(r.k)] = r; });
-    const grpMap = [['horizontaux', 'horiz'], ['verticaux', 'vert'], ['réactivité', 'react'], ['reactivité', 'react'], ['sprint', 'sprint'], ['force', 'force'], ['corps', 'corps']];
+    const grpMap = [['horizontaux', 'horiz'], ['verticaux', 'vert'], ['réactivité', 'react'], ['reactivité', 'react'], ['sprint', 'sprint'], ['force', 'force'], ['corps', 'corps'], ['endurance', 'endu']];
     for (let r = 2; r <= maxRow; r++) {
         const label = C(1, r); if (typeof label !== 'string') continue;
         const L = normL(label);
@@ -1701,6 +1816,10 @@ function extractXls(cells) {
         const unit = C(2, r);
         if (unit == null && !Object.keys(vals).length) { const g = grpMap.find(x => L.indexOf(x[0]) >= 0); if (g) grp = g[1]; continue; }
         if (L === normL('Hop BJ') || L === normL('Hop SLBJ')) continue;           // lignes retirées du suivi
+        if (L === normL('Single-leg BJ')) {                                       // ancienne ligne sans jambe : valeur mise des deux côtés
+            if (Object.keys(vals).length) { out.v['Single-leg BJ droit'] = Object.assign({}, vals); out.v['Single-leg BJ gauche'] = Object.assign({}, vals); out.rowsFound += 2; }
+            continue;
+        }
         if (L.indexOf('ratio') === 0 || L.indexOf('% poids') >= 0) continue;   // lignes calculées par l'appli
         const kr = known[L], ar = C(27, r);
         if (kr) { if (kr.der) continue; if (Object.keys(vals).length) { out.v[kr.k] = vals; out.rowsFound++; } if (typeof ar === 'number') out.rec[kr.k] = ar; }
@@ -1725,12 +1844,88 @@ async function handleXlsx(file) {
 }
 function applyImport(replace) {
     const r = PENDING; if (!r) return;
-    if (replace) S = { v: {}, phase: {}, rec: {}, custom: [] };
+    if (replace) S = { v: {}, phase: {}, rec: {}, custom: [], races: S.races || [] };
     r.custom.forEach(c => { if (!S.custom.some(x => x.k === c.k)) S.custom.push(c); });
     Object.keys(r.v).forEach(k => { if (!S.v[k]) S.v[k] = {}; Object.assign(S.v[k], r.v[k]); });
     Object.assign(S.phase, r.phase); Object.assign(S.rec, r.rec);
     saveS(); PENDING = null; document.getElementById('impBox').style.display = 'none'; document.getElementById('xlsFile').value = '';
     buildForm(); renderPhases(false); toast('Import terminé : ' + r.dates.length + ' séances', 'Voir', () => go('dash'));
+}
+
+
+/* =====================================================================
+   COURSES (compétition) : temps, vent
+   ===================================================================== */
+const WIND_EVENTS = ['100 m', '200 m', '100 m haies', '110 m haies'];     // épreuves où le vent est mesuré (> +2,0 m/s : performance ventée)
+let CEDIT = null;
+function parseTime(x) {
+    x = String(x || '').trim().replace(',', '.'); if (!x) return null;
+    const m = x.match(/^(\d+):(\d+(?:\.\d+)?)$/); if (m) return parseInt(m[1], 10) * 60 + parseFloat(m[2]);
+    const v = parseFloat(x); return isFinite(v) && v > 0 ? v : null;
+}
+function fmtTime(t) { if (t == null) return '-'; if (t >= 60) { const m = Math.floor(t / 60); return m + ':' + (t - m * 60).toFixed(2).padStart(5, '0').replace('.', ','); } return t.toFixed(2).replace('.', ','); }
+function fmtWind(w) { return w == null ? '-' : (w > 0 ? '+' : '') + w.toFixed(1).replace('.', ',') + ' m/s'; }
+function isWindy(r) { return r.w != null && r.w > 2.0 && WIND_EVENTS.indexOf(r.ev.toLowerCase()) >= 0; }
+function syncRaceRow(ev, date) {              // 60 m / 100 m : la meilleure course valide de la journée alimente le tableau de bord
+    const row = ROWS.find(x => x.k === ev); if (!row || (ev !== '60 m' && ev !== '100 m')) return;
+    const best = (S.races || []).filter(r => r.date === date && r.ev === ev && !isWindy(r)).map(r => r.t).sort((a, b) => a - b)[0];
+    if (best != null) { if (!S.v[ev]) S.v[ev] = {}; S.v[ev][date] = best; }
+    else if (S.v[ev] && S.v[ev][date] != null && (S.races || []).some(r => r.date === date && r.ev === ev)) delete S.v[ev][date];
+}
+function saveRace() {
+    const date = document.getElementById('cDate').value, ev = document.getElementById('cEv').value.trim(), t = parseTime(document.getElementById('cT').value);
+    const wr = document.getElementById('cW').value.trim().replace(',', '.'), w = wr === '' ? null : parseFloat(wr);
+    if (!date || !ev || t == null) { setText('cMsg', 'Renseigne la date, l\'épreuve et le temps.'); return; }
+    if (wr !== '' && !isFinite(w)) { setText('cMsg', 'Vent non reconnu (exemple : +1,2).'); return; }
+    if (w != null && Math.abs(w) > 9) { setText('cMsg', 'Vent hors plage : vérifie la saisie.'); return; }
+    if (!S.races) S.races = [];
+    const rec = { id: CEDIT || String(Date.now()), date: date, ev: ev, t: t, w: w, where: document.getElementById('cWhere').value.trim(), note: document.getElementById('cNote').value.trim() };
+    const i = S.races.findIndex(r => r.id === rec.id);
+    const old = i >= 0 ? S.races[i] : null;
+    if (i >= 0) S.races[i] = rec; else S.races.push(rec);
+    if (old) syncRaceRow(old.ev, old.date);
+    syncRaceRow(ev, date);
+    saveS(); resetRaceForm(); renderCourse(); toast('Course enregistrée');
+}
+function resetRaceForm() {
+    CEDIT = null; ['cT', 'cW', 'cWhere', 'cNote'].forEach(id => document.getElementById(id).value = ''); setText('cMsg', '');
+    setText('cTitle', 'Ajouter une course'); document.getElementById('cSave').textContent = 'Enregistrer la course'; document.getElementById('cCancel').style.display = 'none';
+}
+function editRace(id) {
+    const r = (S.races || []).find(x => x.id === id); if (!r) return;
+    CEDIT = id; document.getElementById('cDate').value = r.date; document.getElementById('cEv').value = r.ev;
+    document.getElementById('cT').value = String(r.t).replace('.', ','); document.getElementById('cW').value = r.w == null ? '' : String(r.w).replace('.', ',');
+    document.getElementById('cWhere').value = r.where || ''; document.getElementById('cNote').value = r.note || '';
+    setText('cTitle', 'Modifier la course'); document.getElementById('cSave').textContent = 'Mettre à jour'; document.getElementById('cCancel').style.display = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function deleteRace(id) {
+    const r = (S.races || []).find(x => x.id === id); if (!r || !confirm('Supprimer cette course ?')) return;
+    S.races = S.races.filter(x => x.id !== id); syncRaceRow(r.ev, r.date);
+    if (!S.races.some(x => x.date === r.date && x.ev === r.ev) && S.v[r.ev] && S.v[r.ev][r.date] === r.t) delete S.v[r.ev][r.date];
+    saveS(); renderCourse(); toast('Course supprimée');
+}
+function renderCourse() {
+    const el = document.getElementById('cBody'), rs = (S.races || []).slice();
+    if (!rs.length) { el.innerHTML = '<div class="card empty"><p class="note" style="margin:0">Aucune course enregistrée. Ajoute ta première performance ci-dessus.</p></div>'; return; }
+    const evs = []; rs.forEach(r => { if (evs.indexOf(r.ev) < 0) evs.push(r.ev); });
+    evs.sort((a, b) => (parseFloat(a) || 999) - (parseFloat(b) || 999));
+    let html = '';
+    evs.forEach(ev => {
+        const L = rs.filter(r => r.ev === ev).sort((a, b) => b.date < a.date ? -1 : b.date > a.date ? 1 : 0);
+        const valid = L.filter(r => !isWindy(r)), best = valid.slice().sort((a, b) => a.t - b.t)[0], bestAny = L.slice().sort((a, b) => a.t - b.t)[0];
+        const sb = L.filter(r => r.date.slice(0, 4) === L[0].date.slice(0, 4) && !isWindy(r)).sort((a, b) => a.t - b.t)[0];
+        html += '<div class="card" style="margin-top:12px"><div class="eyebrow">' + esc(ev) + ' · ' + L.length + ' course' + (L.length > 1 ? 's' : '') + '</div>' +
+            '<div class="tiles"><div class="tile"><div class="v">' + (best ? fmtTime(best.t) : '-') + '</div><div class="l">Meilleur valide</div></div>' +
+            '<div class="tile"><div class="v">' + (sb ? fmtTime(sb.t) : '-') + '</div><div class="l">Meilleure de ' + L[0].date.slice(0, 4) + '</div></div>' +
+            '<div class="tile"><div class="v">' + fmtTime(L[0].t) + '</div><div class="l">Dernière</div></div></div>' +
+            (bestAny && (!best || bestAny.t < best.t) ? '<p class="note" style="margin:6px 0 0">Meilleur temps absolu ' + fmtTime(bestAny.t) + ' (' + fmtWind(bestAny.w) + ', ventée, hors record).</p>' : '') +
+            L.map(r => '<div class="crow"><button class="cmain" data-edit="' + esc(r.id) + '"><b>' + fmtTime(r.t) + '</b><span>' + fDate(r.date, true) + (r.where ? ' · ' + esc(r.where) : '') + '</span>' + (r.note ? '<i>' + esc(r.note) + '</i>' : '') + '</button>' +
+                '<span class="cw' + (isWindy(r) ? ' windy' : '') + '">' + (r.w == null ? '' : fmtWind(r.w)) + (isWindy(r) ? '<small>ventée</small>' : '') + '</span>' +
+                '<button class="btn sec cdel" data-del="' + esc(r.id) + '" aria-label="Supprimer">×</button></div>').join('') + '</div>';
+    });
+    html += '<p class="note" style="margin:12px 4px">Vent : un résultat à plus de +2,0 m/s (100 m, 200 m, haies) est signalé « ventée » : il reste dans la liste mais ne compte pas dans le meilleur valide ni dans le tableau de bord. Le 60 m et le 100 m valides alimentent les lignes « 60 m » et « 100 m » du tableau de bord.</p>';
+    el.innerHTML = html;
 }
 
 /* =====================================================================
@@ -1748,6 +1943,7 @@ function exportCsv() {
     downloadBlob(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'suivi_performance.csv');
 }
 function exportBackup() {
+    lsSet('perf_lastbackup', Date.now());
     downloadBlob(new Blob([JSON.stringify({ app: 'perf-tests', version: 2, date: new Date().toISOString(), suivi: S, profile: lsGet('perf_profile', {}) })], { type: 'application/json' }), 'sauvegarde_suivi_perf.json');
 }
 function importBackup(file) {
@@ -1758,7 +1954,7 @@ function importBackup(file) {
             if (!d || d.app !== 'perf-tests') throw new Error('format');
             if (d.version === 2 && d.suivi) {
                 if (!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')) return;
-                S = { v: d.suivi.v || {}, phase: d.suivi.phase || {}, rec: d.suivi.rec || {}, custom: d.suivi.custom || [] };
+                S = { v: d.suivi.v || {}, phase: d.suivi.phase || {}, rec: d.suivi.rec || {}, custom: d.suivi.custom || [], races: d.suivi.races || [] };
                 if (d.profile) { lsSet('perf_profile', d.profile); loadProfile(); }
             } else if (Array.isArray(d.history)) migrateHistoryEntries(d.history);
             else throw new Error('format');
@@ -1789,7 +1985,7 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     const bind = (ids, fn) => ids.forEach(id => document.getElementById(id).addEventListener('input', fn));
     document.addEventListener('click', ev => {
         const g = ev.target.closest && ev.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
-        const m = ev.target.closest && ev.target.closest('.mcard'); if (m) { openSheet(m.dataset.k); return; }
+        const m = ev.target.closest && ev.target.closest('.mcard[data-k], .mhalf[data-k]'); if (m) { openSheet(m.dataset.k); return; }
         const f = ev.target.closest && ev.target.closest('#chips [data-f]'); if (f) { FILTER = f.dataset.f; renderDash(); return; }
         if (ev.target.id === 'sheet') closeSheet();
     });
@@ -1835,6 +2031,8 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     /* séance */
     document.getElementById('sDate').addEventListener('change', loadForm);
     document.getElementById('sSave').addEventListener('click', saveForm);
+    document.getElementById('sForm').addEventListener('input', formGroups);
+    document.getElementById('sForm').addEventListener('click', e => { const sm = e.target.closest && e.target.closest('summary'); if (!sm) return; const d = sm.parentNode; setTimeout(() => { if (d.open) FORM_OPEN.add(d.dataset.g); else FORM_OPEN.delete(d.dataset.g); }, 0); });
     document.getElementById('sCopy').addEventListener('click', () => { const d = document.getElementById('sDate').value; if (!d) { toast('Choisis une date'); return; } saveForm(); copyText(xlColumn(d), 'Colonne copiée : colle-la dans Excel (Collage spécial › Blancs non compris)'); });
     /* données */
     document.getElementById('xlsFile').addEventListener('change', ev => { const f = ev.target.files && ev.target.files[0]; if (f) handleXlsx(f); });
@@ -1845,9 +2043,12 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     document.getElementById('exBackup').addEventListener('click', exportBackup);
     document.getElementById('exRestore').addEventListener('click', () => document.getElementById('exRestoreFile').click());
     document.getElementById('exRestoreFile').addEventListener('change', ev => { const f = ev.target.files && ev.target.files[0]; if (f) importBackup(f); ev.target.value = ''; });
+    document.getElementById('cSave').addEventListener('click', saveRace);
+    document.getElementById('cCancel').addEventListener('click', resetRaceForm);
+    document.getElementById('cBody').addEventListener('click', e => { const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]'); if (dl) deleteRace(dl.dataset.del); else if (ed) editRace(ed.dataset.edit); });
     document.getElementById('wipe').addEventListener('click', () => {
         if (!confirm('Effacer définitivement toutes les données du tableau de bord ?')) return;
-        S = { v: {}, phase: {}, rec: {}, custom: [] }; saveS(); buildForm(); renderPhases(false); PERIOD = { m: 'all' }; toast('Données effacées');
+        S = { v: {}, phase: {}, rec: {}, custom: [], races: [] }; saveS(); buildForm(); renderCourse(); renderPhases(false); PERIOD = { m: 'all' }; toast('Données effacées');
     });
     /* mesurer : sprint F-V et saut */
     bind(['fvTemp', 'fvPress'].concat(Array.from({ length: 8 }, (_, i) => ['fvD' + (i + 1), 'fvT' + (i + 1)]).flat()), calculFV);
@@ -1867,7 +2068,7 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
         const f = ev.target.files && ev.target.files[0];
         if (!f) return;
         if (VID.url) URL.revokeObjectURL(VID.url);
-        VID.url = URL.createObjectURL(f); VID.marks = new Array(10).fill(null); VID.frame = 0;
+        VID.url = URL.createObjectURL(f); VID.marks = new Array(10).fill(null); VID.frame = 0; VID.curve = null;
         vidEl().src = VID.url; vidEl().load();
         vidRenderMarks(); videoCompute();
     });
@@ -1875,6 +2076,7 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     vidEl().addEventListener('seeked', vidSeeked);
     document.getElementById('vidMode').addEventListener('change', vidModeChanged);
     document.getElementById('vidAuto').addEventListener('click', vidAuto);
+    document.getElementById('vidCurve').addEventListener('click', e => { if (!VID.curve) return; const r = e.currentTarget.getBoundingClientRect(); vidSeek(Math.max(0, Math.min(VID.curve.length - 1, Math.round((e.clientX - r.left - 4) / (r.width - 8) * (VID.curve.length - 1))))); });
     document.getElementById('vidSlow').addEventListener('change', () => {
         document.getElementById('vidFileWrap').style.display = document.getElementById('vidSlow').checked ? '' : 'none';
         vidRecount(); vidRenderMarks(); videoCompute();
