@@ -126,6 +126,13 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
 .symrow i { color: var(--mute); font-style: normal; font-size: 0.74rem; }
 .symrow.ok b { color: #2f9e44; }
 .symrow.warn b { color: #d9480f; }
+.gauge { position: relative; height: 8px; border-radius: 4px; background: var(--line); margin: 7px 0 4px; }
+.gauge .gf { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: #2f9e44; }
+.gauge.warn .gf { background: #d9480f; }
+.gauge .gm { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); border-radius: 1px; }
+.gscale { display: flex; justify-content: space-between; font-size: 0.66rem; color: var(--mute); }
+.mc-r { font-size: 0.72rem; color: var(--mute); }
+.mc-r b.up { color: var(--good); } .mc-r b.down { color: var(--bad); } .mc-r b.flat { color: var(--mute); }
 .mcard:active { transform: scale(.98); }
 .mcard:hover { border-color: var(--mute); }
 .mc-l { font-size: 0.74rem; font-weight: 800; color: var(--mute); text-transform: uppercase; letter-spacing: 0.05em; line-height: 1.2; min-height: 1.8em; }
@@ -1447,6 +1454,12 @@ const PAIRS = [
     { n: 'Double SLBJ', d: 'Double SLBJ droit', g: 'Double SLBJ gauche', s: 'Symétrie double SLBJ' },
     { n: 'Triple hop', d: 'Triple hop droit', g: 'Triple hop gauche', s: 'Symétrie triple hop' }
 ];
+function recentHtml(r, st, short) {   // moyenne des 3 dernières mesures + écart avec la mesure précédente
+    const n = st.s.length; if (n < 2) return '';
+    const l3 = st.s.slice(-3).map(p => p.v), avg = l3.reduce((a, b) => a + b, 0) / l3.length;
+    const dl = st.dlast, sg = dl == null ? '' : (dl > 0 ? '+' : dl < 0 ? '−' : '') + nf(Math.abs(dl), r.d);
+    return '<span class="mc-r">' + (n >= 3 ? 'Moy. 3 : ' + nf(avg, r.d) + ' · ' : '') + 'préc. <b class="' + trend(r, dl) + '">' + sg + '</b></span>';
+}
 function chipHtml(r, st) {
     const cls = trend(r, st.pct == null ? null : st.pct);
     if (st.pct == null) return '<span class="chip flat">1ʳᵉ mesure <i>' + fDate(st.last.date) + '</i></span>';
@@ -1454,10 +1467,15 @@ function chipHtml(r, st) {
 }
 function pairCardHtml(P) {
     const rd = rowOf(P.d), rg = rowOf(P.g), sd = stats(P.d), sg = stats(P.g), ss = P.s ? stats(P.s) : null;
-    const half = (lab, r, st, k) => st ? '<button class="mhalf" data-k="' + esc(k) + '"><span class="mc-l">' + lab + '</span><span class="mc-v"><b>' + nf(st.last.v, r.d) + '</b><small>' + esc(r.u) + '</small></span>' + chipHtml(r, st) + sparkSvg(st.s, trend(r, st.pct == null ? null : st.pct)) + '<span class="mc-f">Meilleur ' + nf(st.best, r.d) + ' · ' + st.n + ' mes.</span></button>'
+    const half = (lab, r, st, k) => st ? '<button class="mhalf" data-k="' + esc(k) + '"><span class="mc-l">' + lab + '</span><span class="mc-v"><b>' + nf(st.last.v, r.d) + '</b><small>' + esc(r.u) + '</small></span>' + chipHtml(r, st) + sparkSvg(st.s, trend(r, st.pct == null ? null : st.pct)) + '<span class="mc-f">Meilleur ' + nf(st.best, r.d) + ' · ' + st.n + ' mes.</span>' + recentHtml(r, st, true) + '</button>'
         : '<div class="mhalf"><span class="mc-l">' + lab + '</span><span class="mc-f">Pas de mesure</span></div>';
     let foot = '';
-    if (ss && sd && sg) { const v = ss.last.v; foot = '<div class="symrow ' + (v >= 90 ? 'ok' : 'warn') + '">Symétrie : <b>' + nf(v, 0) + ' %</b> <i>(jambe faible / jambe forte · repère 90 %)</i></div>'; }
+    if (ss && sd && sg) {
+        const v = ss.last.v, pos = Math.max(0, Math.min(100, (v - 70) / 30 * 100)), weak = sd.last.v < sg.last.v ? 'droite' : sd.last.v > sg.last.v ? 'gauche' : '';
+        foot = '<div class="symrow ' + (v >= 90 ? 'ok' : 'warn') + '">Symétrie : <b>' + nf(v, 0) + ' %</b> <i>(jambe faible / jambe forte)' + (weak && v < 100 ? ' · plus faible : ' + weak : '') + '</i>' +
+            '<div class="gauge ' + (v >= 90 ? 'ok' : 'warn') + '" role="img" aria-label="Symétrie ' + nf(v, 0) + ' pour cent, repère 90"><span class="gf" style="width:' + pos.toFixed(1) + '%"></span><span class="gm" style="left:' + ((90 - 70) / 30 * 100).toFixed(1) + '%"></span></div>' +
+            '<div class="gscale"><span>70 %</span><span>repère 90 %</span><span>100 %</span></div></div>';
+    }
     else if (sd && sg && !P.s) { const v = sym(sd.last.v, sg.last.v); if (v != null) foot = '<div class="symrow">Écart dernier : <b>' + nf(100 - v, 0) + ' %</b></div>'; }
     return '<div class="mcard pair"><span class="mc-l">' + esc(P.n) + ' · droite | gauche</span><div class="halves">' + half('Droite', rd, sd, P.d) + half('Gauche', rg, sg, P.g) + '</div>' + foot + '</div>';
 }
@@ -1470,26 +1488,67 @@ function cardHtml(r) {
     return '<button class="mcard" data-k="' + esc(r.k) + '"><span class="mc-l">' + esc(rName(r)) + (r.sub ? ' · ' + esc(r.sub) : '') + '</span>' +
         '<span class="mc-v"><b>' + nf(st.last.v, r.d) + '</b><small>' + esc(r.u) + '</small></span>' + chip +
         sparkSvg(st.s, cls) +
-        '<span class="mc-f">Meilleur ' + nf(st.best, r.d) + ' ' + esc(r.u) + ' · ' + st.n + ' mesure' + (st.n > 1 ? 's' : '') + '</span></button>';
+        '<span class="mc-f">Meilleur ' + nf(st.best, r.d) + ' ' + esc(r.u) + ' · ' + st.n + ' mesure' + (st.n > 1 ? 's' : '') + '</span>' + recentHtml(r, st, false) + '</button>';
 }
 function currentPhase() {
     const ds = Object.keys(S.phase).filter(d => S.phase[d]).sort();
     return ds.length ? { d: ds[ds.length - 1], t: S.phase[ds[ds.length - 1]] } : null;
 }
+function raceSeries(ev) {                      // une valeur par jour (meilleure valide) pour les cartes
+    const byDay = {};
+    (S.races || []).filter(r => r.ev === ev && !isWindy(r) && inR(r.date)).forEach(r => { if (byDay[r.date] == null || r.t < byDay[r.date]) byDay[r.date] = r.t; });
+    return Object.keys(byDay).sort().map(d => ({ date: d, v: byDay[d] }));
+}
+const RACE_ROW = { b: 'min', d: 2, u: 's' };
 function raceCardsHtml() {
     const rs = (S.races || []).filter(r => inR(r.date)); if (!rs.length) return '';
     const evs = []; rs.forEach(r => { if (evs.indexOf(r.ev) < 0) evs.push(r.ev); });
     evs.sort((a, b) => (parseFloat(a) || 999) - (parseFloat(b) || 999));
-    const cards = evs.map(ev => {
-        const L = rs.filter(r => r.ev === ev).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
-        const valid = L.filter(r => !isWindy(r)), best = (valid.length ? valid : L).slice().sort((a, b) => a.t - b.t)[0];
-        const lastDay = L.filter(r => r.date === L[0].date).sort((a, b) => a.t - b.t)[0];
-        return '<button class="mcard" data-go="course"><span class="mc-l">' + esc(ev) + ' · course</span>' +
-            '<span class="mc-v"><b>' + fmtTime(best.t) + '</b><small>s</small></span>' +
-            '<span class="chip flat">Dernière ' + fmtTime(lastDay.t) + ' <i>' + fDate(lastDay.date, true) + '</i></span>' +
-            '<span class="mc-f">' + (valid.length ? 'Meilleur valide' : 'Meilleur (ventée)') + ' · ' + L.length + ' course' + (L.length > 1 ? 's' : '') + '</span></button>';
+    return evs.map(ev => {
+        const L = rs.filter(r => r.ev === ev), sr = raceSeries(ev);
+        if (!sr.length) {
+            const any = L.slice().sort((a, b) => a.t - b.t)[0];
+            return '<button class="mcard" data-race="' + esc(ev) + '"><span class="mc-l">' + esc(ev) + ' · course</span><span class="mc-v"><b>' + fmtTime(any.t) + '</b><small>s</small></span><span class="chip flat">Ventée <i>hors record</i></span><span class="mc-f">' + L.length + ' course' + (L.length > 1 ? 's' : '') + '</span></button>';
+        }
+        const vals = sr.map(p => p.v), best = Math.min(...vals), last = sr[sr.length - 1], first = sr[0];
+        const pct = sr.length > 1 ? (last.v - first.v) / first.v * 100 : null, cls = trend(RACE_ROW, pct);
+        const st = { s: sr, dlast: sr.length > 1 ? last.v - sr[sr.length - 2].v : null };
+        const chip = pct == null ? '<span class="chip flat">1ʳᵉ course <i>' + fDate(last.date, true) + '</i></span>'
+            : '<span class="chip ' + cls + '">' + (pct > 0 ? '▲' : pct < 0 ? '▼' : '■') + ' ' + (pct > 0 ? '+' : '') + nf(pct, Math.abs(pct) < 10 ? 1 : 0) + ' % <i>depuis la 1ʳᵉ course</i></span>';
+        return '<button class="mcard" data-race="' + esc(ev) + '"><span class="mc-l">' + esc(ev) + ' · course</span>' +
+            '<span class="mc-v"><b>' + fmtTime(last.v) + '</b><small>s</small></span>' + chip + sparkSvg(sr, cls) +
+            '<span class="mc-f">Meilleur valide ' + fmtTime(best) + ' s · ' + L.length + ' course' + (L.length > 1 ? 's' : '') + '</span>' + recentHtml(RACE_ROW, st, false) + '</button>';
     }).join('');
-    return cards;
+}
+function openRaceSheet(ev) {
+    const rs = (S.races || []).filter(r => r.ev === ev && inR(r.date)).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.t - b.t);
+    if (!rs.length) return;
+    const valid = rs.filter(r => !isWindy(r)), vt = valid.map(r => r.t);
+    const pts = rs.map(r => ({ date: r.date, v: r.t, windy: isWindy(r), w: r.w }));
+    const best = vt.length ? Math.min(...vt) : Math.min(...rs.map(r => r.t));
+    const first = valid[0], lastv = valid[valid.length - 1];
+    const pct = valid.length > 1 ? (lastv.t - first.t) / first.t * 100 : null;
+    const st = { s: pts, best: best };
+    const ev2 = evoChart({ d: 2, u: 's' }, st, ev);
+    const rows = rs.slice().reverse().map(r => '<tr><td>' + fDate(r.date, true) + '<div class="ph">' + esc(r.where || '') + '</div></td><td class="r"><b>' + fmtTime(r.t) + '</b> s' + (r.w != null ? '<div class="ph">' + fmtWind(r.w) + (isWindy(r) ? ' · ventée' : '') + '</div>' : '') + '</td></tr>').join('');
+    document.getElementById('sheetPanel').innerHTML =
+        '<div class="sheet-top"><div><div class="eyebrow">Sprint · course</div><h2>' + esc(ev) + '</h2></div><button class="x" id="sheetX" aria-label="Fermer">×</button></div>' +
+        (range() ? '<p class="note" style="margin:-4px 0 10px">Période : ' + esc(rangeLabel()) + '</p>' : '') +
+        '<div class="stats"><div class="stat"><b>' + (lastv ? fmtTime(lastv.t) : '-') + '</b><span>DERNIÈRE VALIDE (s)</span></div><div class="stat"><b>' + fmtTime(best) + '</b><span>MEILLEUR</span></div><div class="stat"><b>' + (first ? fmtTime(first.t) : '-') + '</b><span>DÉBUT</span></div>' +
+        '<div class="stat"><b class="chip ' + trend(RACE_ROW, pct) + '" style="font-size:1rem;white-space:nowrap">' + (pct == null ? '-' : (pct > 0 ? '+' : '') + nf(pct, 1) + ' %') + '</b><span>ÉVOLUTION</span></div></div>' +
+        '<div class="card" style="padding:10px 8px 6px"><div class="readout" id="readout">Touche un point pour voir le détail. Cercle en pointillés = course ventée (hors record).</div><div class="chart">' + ev2.svg + '</div></div>' +
+        '<div class="card"><h2>Toutes les courses</h2><table class="dtable">' + rows + '</table><div class="btnrow" style="margin-top:10px"><button class="btn sec" data-go="course" id="sheetEdit">Ajouter ou modifier dans Courses</button></div></div>';
+    const sh = document.getElementById('sheet'); sh.classList.add('open'); sh.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden'; sh.dataset.k = '';
+    const svg = document.getElementById('evo'), ro = document.getElementById('readout'), hit = document.getElementById('evoHit'), P = ev2.pts, X = ev2.X;
+    const sel = e => {
+        const rect = svg.getBoundingClientRect(), vx = (e.clientX - rect.left) / rect.width * svg.viewBox.baseVal.width;
+        let bi = 0, bd = 1e9; P.forEach((p, i) => { const dd = Math.abs(X(p.t) - vx); if (dd < bd) { bd = dd; bi = i; } });
+        const p = P[bi], rr = rs[bi];
+        ro.innerHTML = fDate(p.date, true) + ' · <span style="color:var(--acc)">' + fmtTime(p.y) + ' s</span>' + (rr.w != null ? ' · ' + fmtWind(rr.w) : '') + (p.windy ? ' · ventée' : '') + (rr.where ? ' · ' + esc(rr.where) : '');
+        svg.querySelectorAll('circle[data-i]').forEach(c => c.setAttribute('r', +c.dataset.i === bi ? 7 : 4));
+    };
+    hit.addEventListener('pointerdown', sel); hit.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) sel(e); });
+    document.getElementById('sheetX').addEventListener('click', closeSheet);
 }
 function renderDash() {
     const el = document.getElementById('dashBody'), dates = allDates();
@@ -1568,7 +1627,7 @@ function showChart(id, title, o) {
 }
 /* courbe d'évolution */
 function evoChart(r, st, k) {
-    const pts = st.s.map(p => ({ t: dObj(p.date).getTime(), y: p.v, date: p.date }));
+    const pts = st.s.map(p => ({ t: dObj(p.date).getTime(), y: p.v, date: p.date, windy: !!p.windy, w: p.w }));
     const W = 640, H = 290, l = 46, rr = 16, t = 26, b = 30, pw = W - l - rr, ph = H - t - b;
     let t0 = pts[0].t, t1 = pts[pts.length - 1].t;
     const phases = Object.keys(S.phase).filter(d => S.phase[d] && inR(d)).sort().map(d => ({ t: dObj(d).getTime(), d: d, label: S.phase[d] }));
@@ -1580,7 +1639,7 @@ function evoChart(r, st, k) {
     let s = '<svg id="evo" viewBox="0 0 ' + W + ' ' + H + '" font-size="11" style="font-family:inherit;touch-action:pan-y">';
     yt.forEach(v => { s += '<line x1="' + l + '" x2="' + (W - rr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" style="stroke:var(--line)"/><text x="' + (l - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" style="fill:var(--mute)">' + nf(v, r.d > 1 ? 2 : r.d) + '</text>'; });
     const nt = Math.min(5, Math.max(2, Math.floor(pw / 110)));
-    for (let i = 0; i <= nt; i++) { const tt = t0 + (t1 - t0) * i / nt; s += '<text x="' + X(tt) + '" y="' + (H - 8) + '" text-anchor="' + (i === 0 ? 'start' : i === nt ? 'end' : 'middle') + '" style="fill:var(--mute)">' + new Date(tt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + '</text>'; }
+    for (let i = 0; i <= nt; i++) { const tt = t0 + (t1 - t0) * i / nt; s += '<text x="' + X(tt) + '" y="' + (H - 8) + '" text-anchor="' + (i === 0 ? 'start' : i === nt ? 'end' : 'middle') + '" style="fill:var(--mute)">' + new Date(tt).toLocaleDateString('fr-FR', (t1 - t0) > 300 * 86400000 ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }) + '</text>'; }
     phases.forEach((p, i) => {
         if (i > 0 && phases[i - 1].label === p.label) return;
         const x = X(p.t);
@@ -1588,8 +1647,12 @@ function evoChart(r, st, k) {
              '<text x="' + (x > W - 110 ? x - 4 : x + 4) + '" y="' + (t - 4) + '" text-anchor="' + (x > W - 110 ? 'end' : 'start') + '" style="fill:var(--mute)" font-size="10" font-weight="700">' + esc(p.label.length > 20 ? p.label.slice(0, 19) + '…' : p.label) + '</text>';
     });
     s += '<line x1="' + l + '" x2="' + (W - rr) + '" y1="' + Y(st.best) + '" y2="' + Y(st.best) + '" stroke-dasharray="6 5" style="stroke:var(--good)" stroke-width="1.4"/><text x="' + (l + 6) + '" y="' + (Y(st.best) - 5) + '" style="fill:var(--good)" font-size="10" font-weight="800">MEILLEUR</text>';
-    s += '<polyline fill="none" style="stroke:var(--ink)" stroke-width="2.2" stroke-linejoin="round" points="' + pts.map(p => X(p.t).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/>';
-    pts.forEach((p, i) => { s += '<circle data-i="' + i + '" cx="' + X(p.t).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + (i === pts.length - 1 ? 6 : 4) + '" style="fill:' + (i === pts.length - 1 ? 'var(--acc)' : 'var(--card)') + ';stroke:var(--ink)" stroke-width="2"/>'; });
+    const lp = pts.filter(p => !p.windy);
+    s += '<polyline fill="none" style="stroke:var(--ink)" stroke-width="2.2" stroke-linejoin="round" points="' + lp.map(p => X(p.t).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/>';
+    const lastValid = pts.map((p, i) => p.windy ? -1 : i).filter(i => i >= 0).pop();
+    pts.forEach((p, i) => { s += p.windy
+        ? '<circle data-i="' + i + '" cx="' + X(p.t).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="4" style="fill:none;stroke:var(--mute)" stroke-width="2" stroke-dasharray="2 2"/>'
+        : '<circle data-i="' + i + '" cx="' + X(p.t).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + (i === lastValid ? 6 : 4) + '" style="fill:' + (i === lastValid ? 'var(--acc)' : 'var(--card)') + ';stroke:var(--ink)" stroke-width="2"/>'; });
     s += '<rect id="evoHit" x="' + l + '" y="0" width="' + pw + '" height="' + H + '" fill="transparent"/></svg>';
     return { svg: s, pts: pts, X: X, W: W };
 }
@@ -2016,6 +2079,7 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     const bind = (ids, fn) => ids.forEach(id => document.getElementById(id).addEventListener('input', fn));
     document.addEventListener('click', ev => {
         const g = ev.target.closest && ev.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
+        const rc = ev.target.closest && ev.target.closest('.mcard[data-race]'); if (rc) { openRaceSheet(rc.dataset.race); return; }
         const m = ev.target.closest && ev.target.closest('.mcard[data-k], .mhalf[data-k]'); if (m) { openSheet(m.dataset.k); return; }
         const f = ev.target.closest && ev.target.closest('#chips [data-f]'); if (f) { FILTER = f.dataset.f; renderDash(); return; }
         if (ev.target.id === 'sheet') closeSheet();
