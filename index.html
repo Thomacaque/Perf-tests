@@ -1476,6 +1476,21 @@ function currentPhase() {
     const ds = Object.keys(S.phase).filter(d => S.phase[d]).sort();
     return ds.length ? { d: ds[ds.length - 1], t: S.phase[ds[ds.length - 1]] } : null;
 }
+function raceCardsHtml() {
+    const rs = (S.races || []).filter(r => inR(r.date)); if (!rs.length) return '';
+    const evs = []; rs.forEach(r => { if (evs.indexOf(r.ev) < 0) evs.push(r.ev); });
+    evs.sort((a, b) => (parseFloat(a) || 999) - (parseFloat(b) || 999));
+    const cards = evs.map(ev => {
+        const L = rs.filter(r => r.ev === ev).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+        const valid = L.filter(r => !isWindy(r)), best = (valid.length ? valid : L).slice().sort((a, b) => a.t - b.t)[0];
+        const lastDay = L.filter(r => r.date === L[0].date).sort((a, b) => a.t - b.t)[0];
+        return '<button class="mcard" data-go="course"><span class="mc-l">' + esc(ev) + ' · course</span>' +
+            '<span class="mc-v"><b>' + fmtTime(best.t) + '</b><small>s</small></span>' +
+            '<span class="chip flat">Dernière ' + fmtTime(lastDay.t) + ' <i>' + fDate(lastDay.date, true) + '</i></span>' +
+            '<span class="mc-f">' + (valid.length ? 'Meilleur valide' : 'Meilleur (ventée)') + ' · ' + L.length + ' course' + (L.length > 1 ? 's' : '') + '</span></button>';
+    }).join('');
+    return cards;
+}
 function renderDash() {
     const el = document.getElementById('dashBody'), dates = allDates();
     if (!dates.length) {
@@ -1496,7 +1511,8 @@ function renderDash() {
         '<div class="perbar"><label for="perSel">Période</label><select id="perSel">' + opts.replace('value="' + curV + '"', 'value="' + curV + '" selected') + '</select>' +
         '<span class="pern">' + (range() ? inP.length + ' séance' + (inP.length > 1 ? 's' : '') : '') + '</span></div>' +
         (PERIOD.m === 'custom' ? '<div class="perbar"><label>Du</label><input type="date" id="perFrom" value="' + (range().from) + '"><label>au</label><input type="date" id="perTo" value="' + (range().to) + '"></div>' : '');
-    const groups = GROUPS.map(g => ({ g: g, rows: allRows().filter(r => r.g === g.id && series(r.k).length) })).filter(x => x.rows.length);
+    const raceC = raceCardsHtml();
+    const groups = GROUPS.map(g => ({ g: g, rows: allRows().filter(r => r.g === g.id && series(r.k).length) })).filter(x => x.rows.length || (x.g.id === 'sprint' && raceC));
     if (!groups.length) { el.innerHTML = html + '<div class="card empty"><p class="note" style="margin:0">Aucune mesure sur cette période.</p></div>'; return; }
     const extra = (S.custom || []).map(r => r.g).filter((g, i, a) => a.indexOf(g) === i && !GROUPS.some(x => x.id === g));
     html += '<div class="chips" id="chips"><button data-f="all" class="' + (FILTER === 'all' ? 'active' : '') + '">Tout</button>' +
@@ -1509,7 +1525,7 @@ function renderDash() {
             const P = PAIRS.find(q => q.d === r.k || q.g === r.k || q.s === r.k);
             if (P) { [P.d, P.g, P.s].forEach(k => k && skip.add(k)); cards.push(pairCardHtml(P)); } else cards.push(cardHtml(r));
         });
-        html += '<div class="group-h"><span class="eyebrow">' + esc(x.g.label) + '</span></div><div class="grid">' + cards.join('') + '</div>';
+        html += '<div class="group-h"><span class="eyebrow">' + esc(x.g.label) + '</span></div><div class="grid">' + cards.join('') + (x.g.id === 'sprint' ? raceC : '') + '</div>';
     });
     el.innerHTML = html;
 }
@@ -1772,24 +1788,28 @@ async function readXlsx(buf) {
     const z = await unzip(buf);
     const wb = xmlDoc(await z.read('xl/workbook.xml')), rels = xmlDoc(await z.read('xl/_rels/workbook.xml.rels'));
     const sheets = Array.from(wb.getElementsByTagName('sheet'));
-    const sh = sheets.find(s => (s.getAttribute('name') || '').toLowerCase() === 'suivi') || sheets[0];
-    if (!sh) throw new Error('Aucune feuille trouvée.');
-    const rid = sh.getAttribute('r:id'), rel = Array.from(rels.getElementsByTagName('Relationship')).find(r => r.getAttribute('Id') === rid);
-    let target = rel.getAttribute('Target'); target = target.charAt(0) === '/' ? target.slice(1) : 'xl/' + target;
     const sstXml = z.has('xl/sharedStrings.xml') ? await z.read('xl/sharedStrings.xml') : null;
     const sst = sstXml ? Array.from(xmlDoc(sstXml).getElementsByTagName('si')).map(siText) : [];
-    const sd = xmlDoc(await z.read(target)), cells = {};
-    Array.from(sd.getElementsByTagName('c')).forEach(c => {
-        const m = /^([A-Z]+)(\d+)$/.exec(c.getAttribute('r') || ''); if (!m) return;
-        const t = c.getAttribute('t'), vEl = c.getElementsByTagName('v')[0]; let v = null;
-        if (t === 'inlineStr') { const is = c.getElementsByTagName('is')[0]; v = is ? siText(is) : null; }
-        else if (vEl) {
-            const raw = vEl.textContent;
-            if (t === 's') v = sst[parseInt(raw, 10)]; else if (t === 'str') v = raw; else if (t === 'b' || t === 'e') v = null; else { const x = parseFloat(raw); v = isFinite(x) ? x : null; }
-        }
-        if (v !== null && v !== '') cells[colNum(m[1]) + ',' + parseInt(m[2], 10)] = v;
-    });
-    return { name: sh.getAttribute('name'), cells: cells, sheet: sd };
+    const load = async sh => {
+        const rid = sh.getAttribute('r:id'), rel = Array.from(rels.getElementsByTagName('Relationship')).find(r => r.getAttribute('Id') === rid);
+        let target = rel.getAttribute('Target'); target = target.charAt(0) === '/' ? target.slice(1) : 'xl/' + target;
+        const sd = xmlDoc(await z.read(target)), cells = {};
+        Array.from(sd.getElementsByTagName('c')).forEach(c => {
+            const m = /^([A-Z]+)(\d+)$/.exec(c.getAttribute('r') || ''); if (!m) return;
+            const t = c.getAttribute('t'), vEl = c.getElementsByTagName('v')[0]; let v = null;
+            if (t === 'inlineStr') { const is = c.getElementsByTagName('is')[0]; v = is ? siText(is) : null; }
+            else if (vEl) {
+                const raw = vEl.textContent;
+                if (t === 's') v = sst[parseInt(raw, 10)]; else if (t === 'str') v = raw; else if (t === 'b' || t === 'e') v = null; else { const x = parseFloat(raw); v = isFinite(x) ? x : null; }
+            }
+            if (v !== null && v !== '') cells[colNum(m[1]) + ',' + parseInt(m[2], 10)] = v;
+        });
+        return cells;
+    };
+    const sh = sheets.find(s => (s.getAttribute('name') || '').toLowerCase() === 'suivi') || sheets[0];
+    if (!sh) throw new Error('Aucune feuille trouvée.');
+    const shC = sheets.find(s => (s.getAttribute('name') || '').toLowerCase() === 'courses');
+    return { name: sh.getAttribute('name'), cells: await load(sh), courses: shC ? await load(shC) : null };
 }
 function serialToDate(n) { return new Date(Math.round((n - 25569) * 86400000)).toISOString().slice(0, 10); }
 function parseDateCell(v) {
@@ -1835,12 +1855,23 @@ async function handleXlsx(file) {
     setText('impMsg', ''); document.getElementById('impBox').style.display = 'none';
     try {
         const x = await readXlsx(await file.arrayBuffer()), r = extractXls(x.cells);
+        r.races = x.courses ? extractRaces(x.courses) : null;
         PENDING = r;
         const pts = Object.keys(r.v).reduce((n, k) => n + Object.keys(r.v[k]).length, 0);
-        document.getElementById('impSum').innerHTML = '<p><b>' + r.dates.length + '</b> séances (du ' + fDate(r.dates[0], true) + ' au ' + fDate(r.dates[r.dates.length - 1], true) + ')</p><p><b>' + r.rowsFound + '</b> tests · <b>' + pts + '</b> valeurs · ' + Object.keys(r.phase).length + ' phase(s)</p>' +
+        document.getElementById('impSum').innerHTML = '<p><b>' + r.dates.length + '</b> séances (du ' + fDate(r.dates[0], true) + ' au ' + fDate(r.dates[r.dates.length - 1], true) + ')</p><p><b>' + r.rowsFound + '</b> tests · <b>' + pts + '</b> valeurs · ' + Object.keys(r.phase).length + ' phase(s)' + (r.races ? ' · <b>' + r.races.length + '</b> course(s)' : '') + '</p>' +
             (r.ignored.length ? '<p class="note" style="margin:4px 0 0">Lignes ajoutées telles quelles : ' + esc(r.ignored.join(', ')) + '</p>' : '');
         document.getElementById('impBox').style.display = '';
     } catch (e) { setText('impMsg', 'Import impossible : ' + e.message); }
+}
+function extractRaces(cells) {
+    const C = (c, r) => cells[c + ',' + r], out = [], maxRow = Math.max.apply(null, Object.keys(cells).map(k => +k.split(',')[1]).concat([1]));
+    for (let r = 2; r <= maxRow; r++) {
+        const d = parseDateCell(C(1, r)), ev = C(2, r), tv = C(3, r), t = typeof tv === 'number' ? tv : parseTime(tv);
+        if (!d || typeof ev !== 'string' || !ev.trim() || t == null) continue;
+        const wv = C(4, r), w = typeof wv === 'number' ? wv : (typeof wv === 'string' && isFinite(parseFloat(wv.replace(',', '.'))) ? parseFloat(wv.replace(',', '.')) : null);
+        out.push({ id: 'x' + d + ev.trim() + t, date: d, ev: ev.trim(), t: t, w: w, where: typeof C(5, r) === 'string' ? C(5, r).trim() : '', note: typeof C(6, r) === 'string' ? C(6, r).trim() : '' });
+    }
+    return out;
 }
 function applyImport(replace) {
     const r = PENDING; if (!r) return;
@@ -1848,6 +1879,11 @@ function applyImport(replace) {
     r.custom.forEach(c => { if (!S.custom.some(x => x.k === c.k)) S.custom.push(c); });
     Object.keys(r.v).forEach(k => { if (!S.v[k]) S.v[k] = {}; Object.assign(S.v[k], r.v[k]); });
     Object.assign(S.phase, r.phase); Object.assign(S.rec, r.rec);
+    if (r.races) {                                    // feuille « Courses » du fichier
+        if (replace) S.races = [];
+        r.races.forEach(x => { if (!(S.races || (S.races = [])).some(y => y.date === x.date && y.ev === x.ev && Math.abs(y.t - x.t) < 1e-6)) S.races.push(x); });
+        renderCourse();
+    }
     saveS(); PENDING = null; document.getElementById('impBox').style.display = 'none'; document.getElementById('xlsFile').value = '';
     buildForm(); renderPhases(false); toast('Import terminé : ' + r.dates.length + ' séances', 'Voir', () => go('dash'));
 }
@@ -1866,12 +1902,7 @@ function parseTime(x) {
 function fmtTime(t) { if (t == null) return '-'; if (t >= 60) { const m = Math.floor(t / 60); return m + ':' + (t - m * 60).toFixed(2).padStart(5, '0').replace('.', ','); } return t.toFixed(2).replace('.', ','); }
 function fmtWind(w) { return w == null ? '-' : (w > 0 ? '+' : '') + w.toFixed(1).replace('.', ',') + ' m/s'; }
 function isWindy(r) { return r.w != null && r.w > 2.0 && WIND_EVENTS.indexOf(r.ev.toLowerCase()) >= 0; }
-function syncRaceRow(ev, date) {              // 60 m / 100 m : la meilleure course valide de la journée alimente le tableau de bord
-    const row = ROWS.find(x => x.k === ev); if (!row || (ev !== '60 m' && ev !== '100 m')) return;
-    const best = (S.races || []).filter(r => r.date === date && r.ev === ev && !isWindy(r)).map(r => r.t).sort((a, b) => a - b)[0];
-    if (best != null) { if (!S.v[ev]) S.v[ev] = {}; S.v[ev][date] = best; }
-    else if (S.v[ev] && S.v[ev][date] != null && (S.races || []).some(r => r.date === date && r.ev === ev)) delete S.v[ev][date];
-}
+function syncRaceRow() { }              // les courses apparaissent dans le groupe Sprint du tableau de bord (elles ne comptent pas comme séances)
 function saveRace() {
     const date = document.getElementById('cDate').value, ev = document.getElementById('cEv').value.trim(), t = parseTime(document.getElementById('cT').value);
     const wr = document.getElementById('cW').value.trim().replace(',', '.'), w = wr === '' ? null : parseFloat(wr);
@@ -1912,7 +1943,7 @@ function renderCourse() {
     evs.sort((a, b) => (parseFloat(a) || 999) - (parseFloat(b) || 999));
     let html = '';
     evs.forEach(ev => {
-        const L = rs.filter(r => r.ev === ev).sort((a, b) => b.date < a.date ? -1 : b.date > a.date ? 1 : 0);
+        const L = rs.filter(r => r.ev === ev).sort((a, b) => b.date < a.date ? -1 : b.date > a.date ? 1 : a.t - b.t);
         const valid = L.filter(r => !isWindy(r)), best = valid.slice().sort((a, b) => a.t - b.t)[0], bestAny = L.slice().sort((a, b) => a.t - b.t)[0];
         const sb = L.filter(r => r.date.slice(0, 4) === L[0].date.slice(0, 4) && !isWindy(r)).sort((a, b) => a.t - b.t)[0];
         html += '<div class="card" style="margin-top:12px"><div class="eyebrow">' + esc(ev) + ' · ' + L.length + ' course' + (L.length > 1 ? 's' : '') + '</div>' +
@@ -1924,7 +1955,7 @@ function renderCourse() {
                 '<span class="cw' + (isWindy(r) ? ' windy' : '') + '">' + (r.w == null ? '' : fmtWind(r.w)) + (isWindy(r) ? '<small>ventée</small>' : '') + '</span>' +
                 '<button class="btn sec cdel" data-del="' + esc(r.id) + '" aria-label="Supprimer">×</button></div>').join('') + '</div>';
     });
-    html += '<p class="note" style="margin:12px 4px">Vent : un résultat à plus de +2,0 m/s (100 m, 200 m, haies) est signalé « ventée » : il reste dans la liste mais ne compte pas dans le meilleur valide ni dans le tableau de bord. Le 60 m et le 100 m valides alimentent les lignes « 60 m » et « 100 m » du tableau de bord.</p>';
+    html += '<p class="note" style="margin:12px 4px">Vent : un résultat à plus de +2,0 m/s (100 m, 200 m, haies) est signalé « ventée » : il reste dans la liste mais ne compte pas dans le meilleur valide ni dans le bloc « Sprint » du tableau de bord. Les courses apparaissent dans le groupe « Sprint » du tableau de bord.</p>';
     el.innerHTML = html;
 }
 
