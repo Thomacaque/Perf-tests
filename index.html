@@ -126,6 +126,12 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
 .symrow i { color: var(--mute); font-style: normal; font-size: 0.74rem; }
 .symrow.ok b { color: #2f9e44; }
 .symrow.warn b { color: #d9480f; }
+.group-h.sum::after { display: none; }
+.group-h.sum .eyebrow { flex: 1; }
+.seeall { background: none; border: 0; font: inherit; font-size: 0.78rem; font-weight: 700; color: var(--acc); cursor: pointer; padding: 4px 2px; }
+.sheetbtns { display: flex; gap: 8px; }
+.x.pin { color: var(--mute); } .x.pin.on { color: var(--acc); }
+.star { color: var(--acc); }
 .gauge { position: relative; height: 8px; border-radius: 4px; background: var(--line); margin: 7px 0 4px; }
 .gauge .gf { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: #2f9e44; }
 .gauge.warn .gf { background: #d9480f; }
@@ -1238,7 +1244,7 @@ const ROWS = [
     { k: 'Pmax', u: 'W/kg', g: 'fv', b: 'max', d: 1, x: null }
 ];
 const XL_ORDER = ['x'];   // lignes Excel de 4 à 35
-let S = { v: {}, phase: {}, rec: {}, custom: [], races: [] };   // v[clé][date] = nombre
+let S = { v: {}, phase: {}, rec: {}, custom: [], races: [], pins: null };   // v[clé][date] = nombre
 
 function sym(a, b) { return (a != null && b != null && a > 0 && b > 0) ? Math.min(a, b) / Math.max(a, b) * 100 : null; }
 function div(a, b) { return (a != null && b != null && b > 0) ? a / b : null; }
@@ -1254,7 +1260,7 @@ function nf(x, d) { return (x == null || !isFinite(x)) ? '-' : x.toLocaleString(
 
 function loadS() {
     const d = lsGet('perf_suivi', null);
-    if (d && d.v) S = { v: d.v || {}, phase: d.phase || {}, rec: d.rec || {}, custom: d.custom || [], races: d.races || [] };
+    if (d && d.v) S = { v: d.v || {}, phase: d.phase || {}, rec: d.rec || {}, custom: d.custom || [], races: d.races || [], pins: d.pins || null };
     migrateOld();
     if (S.v['Single-leg BJ']) {                                // ancienne ligne sans jambe : copiée des deux côtés
         ['Single-leg BJ droit', 'Single-leg BJ gauche'].forEach(k => { S.v[k] = Object.assign({}, S.v['Single-leg BJ'], S.v[k] || {}); });
@@ -1446,6 +1452,21 @@ function sparkSvg(pts, trendCls) {
     return '<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none"><polyline points="' + path + '" fill="none" style="stroke:var(--mute)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
            '<circle cx="' + X(v.length - 1).toFixed(1) + '" cy="' + Y(v[v.length - 1]).toFixed(1) + '" r="3.2" style="fill:var(--acc)"/></svg>';
 }
+const DEFAULT_PINS = ['race:60 m', 'race:100 m', '35 m départ arrêté', 'RSI', 'RSI droit', 'CMJ', 'Broad jump', 'Bulgarian split squat - charge (6 reps)', 'Poids de corps'];
+function pinKey(k) { const P = PAIRS.find(q => q.d === k || q.g === k || q.s === k); return P ? P.d : k; }
+function pinList() { return S.pins || DEFAULT_PINS; }
+function isPinned(k) { return pinList().indexOf(pinKey(k)) >= 0; }
+function starHtml(k) { return (FILTER !== 'all' && isPinned(k)) ? '<span class="star" title="Épinglé au tableau de bord">★ </span>' : ''; }
+function bindPin(k) {
+    const b = document.getElementById('pinBtn'); if (!b) return;
+    const paint = () => { const on = isPinned(k); b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Retirer du tableau de bord' : 'Épingler au tableau de bord'); b.title = b.getAttribute('aria-label'); };
+    paint();
+    b.addEventListener('click', () => {
+        const key = pinKey(k), a = pinList().slice(), i = a.indexOf(key);
+        if (i >= 0) a.splice(i, 1); else a.push(key);
+        S.pins = a; saveS(); paint(); renderDash(); toast(i >= 0 ? 'Retiré du tableau de bord' : 'Épinglé au tableau de bord');
+    });
+}
 const PAIRS = [
     { n: 'RSI', d: 'RSI droit', g: 'RSI gauche', s: 'Symétrie RSI' },
     { n: 'Temps de contact', d: 'Temps de contact droit', g: 'Temps de contact gauche' },
@@ -1477,7 +1498,7 @@ function pairCardHtml(P) {
             '<div class="gscale"><span>70 %</span><span>repère 90 %</span><span>100 %</span></div></div>';
     }
     else if (sd && sg && !P.s) { const v = sym(sd.last.v, sg.last.v); if (v != null) foot = '<div class="symrow">Écart dernier : <b>' + nf(100 - v, 0) + ' %</b></div>'; }
-    return '<div class="mcard pair"><span class="mc-l">' + esc(P.n) + ' · droite | gauche</span><div class="halves">' + half('Droite', rd, sd, P.d) + half('Gauche', rg, sg, P.g) + '</div>' + foot + '</div>';
+    return '<div class="mcard pair"><span class="mc-l">' + starHtml(P.d) + esc(P.n) + ' · droite | gauche</span><div class="halves">' + half('Droite', rd, sd, P.d) + half('Gauche', rg, sg, P.g) + '</div>' + foot + '</div>';
 }
 function cardHtml(r) {
     const st = stats(r.k); if (!st) return '';
@@ -1485,7 +1506,7 @@ function cardHtml(r) {
     let chip;
     if (st.pct == null) chip = '<span class="chip flat">1ʳᵉ mesure <i>' + fDate(st.last.date) + '</i></span>';
     else chip = '<span class="chip ' + cls + '">' + (st.pct > 0 ? '▲' : st.pct < 0 ? '▼' : '■') + ' ' + (st.pct > 0 ? '+' : '') + nf(st.pct, Math.abs(st.pct) < 10 ? 1 : 0) + ' % <i>depuis le début</i></span>';
-    return '<button class="mcard" data-k="' + esc(r.k) + '"><span class="mc-l">' + esc(rName(r)) + (r.sub ? ' · ' + esc(r.sub) : '') + '</span>' +
+    return '<button class="mcard" data-k="' + esc(r.k) + '"><span class="mc-l">' + starHtml(r.k) + esc(rName(r)) + (r.sub ? ' · ' + esc(r.sub) : '') + '</span>' +
         '<span class="mc-v"><b>' + nf(st.last.v, r.d) + '</b><small>' + esc(r.u) + '</small></span>' + chip +
         sparkSvg(st.s, cls) +
         '<span class="mc-f">Meilleur ' + nf(st.best, r.d) + ' ' + esc(r.u) + ' · ' + st.n + ' mesure' + (st.n > 1 ? 's' : '') + '</span>' + recentHtml(r, st, false) + '</button>';
@@ -1500,22 +1521,22 @@ function raceSeries(ev) {                      // une valeur par jour (meilleure
     return Object.keys(byDay).sort().map(d => ({ date: d, v: byDay[d] }));
 }
 const RACE_ROW = { b: 'min', d: 2, u: 's' };
-function raceCardsHtml() {
+function raceCardsHtml(onlyPinned) {
     const rs = (S.races || []).filter(r => inR(r.date)); if (!rs.length) return '';
     const evs = []; rs.forEach(r => { if (evs.indexOf(r.ev) < 0) evs.push(r.ev); });
     evs.sort((a, b) => (parseFloat(a) || 999) - (parseFloat(b) || 999));
-    return evs.map(ev => {
+    return evs.filter(ev => !onlyPinned || isPinned('race:' + ev)).map(ev => {
         const L = rs.filter(r => r.ev === ev), sr = raceSeries(ev);
         if (!sr.length) {
             const any = L.slice().sort((a, b) => a.t - b.t)[0];
-            return '<button class="mcard" data-race="' + esc(ev) + '"><span class="mc-l">' + esc(ev) + ' · course</span><span class="mc-v"><b>' + fmtTime(any.t) + '</b><small>s</small></span><span class="chip flat">Ventée <i>hors record</i></span><span class="mc-f">' + L.length + ' course' + (L.length > 1 ? 's' : '') + '</span></button>';
+            return '<button class="mcard" data-race="' + esc(ev) + '"><span class="mc-l">' + starHtml('race:' + ev) + esc(ev) + ' · course</span><span class="mc-v"><b>' + fmtTime(any.t) + '</b><small>s</small></span><span class="chip flat">Ventée <i>hors record</i></span><span class="mc-f">' + L.length + ' course' + (L.length > 1 ? 's' : '') + '</span></button>';
         }
         const vals = sr.map(p => p.v), best = Math.min(...vals), last = sr[sr.length - 1], first = sr[0];
         const pct = sr.length > 1 ? (last.v - first.v) / first.v * 100 : null, cls = trend(RACE_ROW, pct);
         const st = { s: sr, dlast: sr.length > 1 ? last.v - sr[sr.length - 2].v : null };
         const chip = pct == null ? '<span class="chip flat">1ʳᵉ course <i>' + fDate(last.date, true) + '</i></span>'
             : '<span class="chip ' + cls + '">' + (pct > 0 ? '▲' : pct < 0 ? '▼' : '■') + ' ' + (pct > 0 ? '+' : '') + nf(pct, Math.abs(pct) < 10 ? 1 : 0) + ' % <i>depuis la 1ʳᵉ course</i></span>';
-        return '<button class="mcard" data-race="' + esc(ev) + '"><span class="mc-l">' + esc(ev) + ' · course</span>' +
+        return '<button class="mcard" data-race="' + esc(ev) + '"><span class="mc-l">' + starHtml('race:' + ev) + esc(ev) + ' · course</span>' +
             '<span class="mc-v"><b>' + fmtTime(last.v) + '</b><small>s</small></span>' + chip + sparkSvg(sr, cls) +
             '<span class="mc-f">Meilleur valide ' + fmtTime(best) + ' s · ' + L.length + ' course' + (L.length > 1 ? 's' : '') + '</span>' + recentHtml(RACE_ROW, st, false) + '</button>';
     }).join('');
@@ -1532,7 +1553,7 @@ function openRaceSheet(ev) {
     const ev2 = evoChart({ d: 2, u: 's' }, st, ev);
     const rows = rs.slice().reverse().map(r => '<tr><td>' + fDate(r.date, true) + '<div class="ph">' + esc(r.where || '') + '</div></td><td class="r"><b>' + fmtTime(r.t) + '</b> s' + (r.w != null ? '<div class="ph">' + fmtWind(r.w) + (isWindy(r) ? ' · ventée' : '') + '</div>' : '') + '</td></tr>').join('');
     document.getElementById('sheetPanel').innerHTML =
-        '<div class="sheet-top"><div><div class="eyebrow">Sprint · course</div><h2>' + esc(ev) + '</h2></div><button class="x" id="sheetX" aria-label="Fermer">×</button></div>' +
+        '<div class="sheet-top"><div><div class="eyebrow">Sprint · course</div><h2>' + esc(ev) + '</h2></div><div class="sheetbtns"><button class="x pin" id="pinBtn" aria-label="Épingler">☆</button><button class="x" id="sheetX" aria-label="Fermer">×</button></div></div>' +
         (range() ? '<p class="note" style="margin:-4px 0 10px">Période : ' + esc(rangeLabel()) + '</p>' : '') +
         '<div class="stats"><div class="stat"><b>' + (lastv ? fmtTime(lastv.t) : '-') + '</b><span>DERNIÈRE VALIDE (s)</span></div><div class="stat"><b>' + fmtTime(best) + '</b><span>MEILLEUR</span></div><div class="stat"><b>' + (first ? fmtTime(first.t) : '-') + '</b><span>DÉBUT</span></div>' +
         '<div class="stat"><b class="chip ' + trend(RACE_ROW, pct) + '" style="font-size:1rem;white-space:nowrap">' + (pct == null ? '-' : (pct > 0 ? '+' : '') + nf(pct, 1) + ' %') + '</b><span>ÉVOLUTION</span></div></div>' +
@@ -1548,7 +1569,7 @@ function openRaceSheet(ev) {
         svg.querySelectorAll('circle[data-i]').forEach(c => c.setAttribute('r', +c.dataset.i === bi ? 7 : 4));
     };
     hit.addEventListener('pointerdown', sel); hit.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) sel(e); });
-    document.getElementById('sheetX').addEventListener('click', closeSheet);
+    document.getElementById('sheetX').addEventListener('click', closeSheet); bindPin('race:' + ev);
 }
 function renderDash() {
     const el = document.getElementById('dashBody'), dates = allDates();
@@ -1576,16 +1597,27 @@ function renderDash() {
     const extra = (S.custom || []).map(r => r.g).filter((g, i, a) => a.indexOf(g) === i && !GROUPS.some(x => x.id === g));
     html += '<div class="chips" id="chips"><button data-f="all" class="' + (FILTER === 'all' ? 'active' : '') + '">Tout</button>' +
         groups.map(x => '<button data-f="' + x.g.id + '" class="' + (FILTER === x.g.id ? 'active' : '') + '">' + esc(x.g.label) + '</button>').join('') + '</div>';
+    const summary = FILTER === 'all';
+    const raceP = summary ? raceCardsHtml(true) : raceC;
+    let shown = 0;
     groups.forEach(x => {
-        if (FILTER !== 'all' && FILTER !== x.g.id) return;
+        if (!summary && FILTER !== x.g.id) return;
         const skip = new Set(), cards = [];
         x.rows.forEach(r => {
             if (skip.has(r.k)) return;
             const P = PAIRS.find(q => q.d === r.k || q.g === r.k || q.s === r.k);
-            if (P) { [P.d, P.g, P.s].forEach(k => k && skip.add(k)); cards.push(pairCardHtml(P)); } else cards.push(cardHtml(r));
+            if (P) { [P.d, P.g, P.s].forEach(k => k && skip.add(k)); if (!summary || isPinned(P.d)) cards.push(pairCardHtml(P)); }
+            else if (!summary || isPinned(r.k)) cards.push(cardHtml(r));
         });
-        html += '<div class="group-h"><span class="eyebrow">' + esc(x.g.label) + '</span></div><div class="grid">' + cards.join('') + (x.g.id === 'sprint' ? raceC : '') + '</div>';
+        const rc = x.g.id === 'sprint' ? raceP : '';
+        if (summary && !cards.length && !rc) return;
+        shown++;
+        const total = x.rows.length + (x.g.id === 'sprint' ? ((S.races || []).filter(r => inR(r.date)).map(r => r.ev).filter((e, i, a) => a.indexOf(e) === i).length) : 0);
+        html += (summary ? '<div class="group-h sum"><span class="eyebrow">' + esc(x.g.label) + '</span><button class="seeall" data-f="' + x.g.id + '">Tout voir ›</button></div>'
+                         : '<div class="group-h"><span class="eyebrow">' + esc(x.g.label) + '</span></div>') +
+            '<div class="grid">' + cards.join('') + rc + '</div>';
     });
+    if (summary && !shown) html += '<div class="card empty"><p class="note" style="margin:0">Aucun marqueur épinglé. Ouvre une catégorie, touche un test et appuie sur ☆ pour l\'afficher ici.</p></div>';
     el.innerHTML = html;
 }
 
@@ -1665,7 +1697,7 @@ function openSheet(k) {
         (r.der ? '<b>' + nf(p.v, r.d) + '</b> ' + esc(r.u) : '<input type="text" inputmode="decimal" data-d="' + p.date + '" value="' + nf(p.v, r.d).replace(/\u202f|\u00a0/g, '') + '" aria-label="Valeur du ' + p.date + '">') + '</td>' +
         '<td style="width:40px">' + (r.der ? '' : '<button class="x" style="width:34px;height:34px;font-size:1rem" data-del="' + p.date + '" aria-label="Supprimer">×</button>') + '</td></tr>').join('');
     document.getElementById('sheetPanel').innerHTML =
-        '<div class="sheet-top"><div><div class="eyebrow">' + esc(GROUPS.concat([]).find(g => g.id === r.g).label) + '</div><h2>' + esc(rName(r)) + (r.sub ? ' <span style="color:var(--mute);font-weight:600;font-size:1rem">· ' + esc(r.sub) + '</span>' : '') + '</h2></div><button class="x" id="sheetX" aria-label="Fermer">×</button></div>' +
+        '<div class="sheet-top"><div><div class="eyebrow">' + esc(GROUPS.concat([]).find(g => g.id === r.g).label) + '</div><h2>' + esc(rName(r)) + (r.sub ? ' <span style="color:var(--mute);font-weight:600;font-size:1rem">· ' + esc(r.sub) + '</span>' : '') + '</h2></div><div class="sheetbtns"><button class="x pin" id="pinBtn" aria-label="Épingler">☆</button><button class="x" id="sheetX" aria-label="Fermer">×</button></div></div>' +
         (range() ? '<p class="note" style="margin:-4px 0 10px">Période : ' + esc(rangeLabel()) + '</p>' : '') + '<div class="stats"><div class="stat"><b>' + nf(st.last.v, r.d) + '</b><span>DERNIER (' + esc(r.u || '—') + ')</span></div><div class="stat"><b>' + nf(st.best, r.d) + '</b><span>MEILLEUR</span></div><div class="stat"><b>' + nf(st.first.v, r.d) + '</b><span>DÉBUT</span></div>' +
         '<div class="stat"><b class="chip ' + cls + '" style="font-size:1rem;white-space:nowrap">' + (st.pct == null ? '-' : (st.pct > 0 ? '+' : '') + nf(st.pct, 1) + ' %') + '</b><span>ÉVOLUTION</span></div></div>' +
         '<div class="card" style="padding:10px 8px 6px"><div class="readout" id="readout">Touche un point pour voir le détail.</div><div class="chart">' + ev.svg + '</div></div>' +
@@ -1683,7 +1715,7 @@ function openSheet(k) {
     };
     const ev_pts = ev.pts, ev_X = ev.X;
     hit.addEventListener('pointerdown', sel); hit.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) sel(e); });
-    document.getElementById('sheetX').addEventListener('click', closeSheet);
+    document.getElementById('sheetX').addEventListener('click', closeSheet); bindPin(k);
 }
 function closeSheet() {
     const sh = document.getElementById('sheet'); if (!sh.classList.contains('open')) return;
@@ -1938,7 +1970,7 @@ function extractRaces(cells) {
 }
 function applyImport(replace) {
     const r = PENDING; if (!r) return;
-    if (replace) S = { v: {}, phase: {}, rec: {}, custom: [], races: S.races || [] };
+    if (replace) S = { v: {}, phase: {}, rec: {}, custom: [], races: S.races || [], pins: S.pins || null };
     r.custom.forEach(c => { if (!S.custom.some(x => x.k === c.k)) S.custom.push(c); });
     Object.keys(r.v).forEach(k => { if (!S.v[k]) S.v[k] = {}; Object.assign(S.v[k], r.v[k]); });
     Object.assign(S.phase, r.phase); Object.assign(S.rec, r.rec);
@@ -2048,7 +2080,7 @@ function importBackup(file) {
             if (!d || d.app !== 'perf-tests') throw new Error('format');
             if (d.version === 2 && d.suivi) {
                 if (!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')) return;
-                S = { v: d.suivi.v || {}, phase: d.suivi.phase || {}, rec: d.suivi.rec || {}, custom: d.suivi.custom || [], races: d.suivi.races || [] };
+                S = { v: d.suivi.v || {}, phase: d.suivi.phase || {}, rec: d.suivi.rec || {}, custom: d.suivi.custom || [], races: d.suivi.races || [], pins: d.suivi.pins || null };
                 if (d.profile) { lsSet('perf_profile', d.profile); loadProfile(); }
             } else if (Array.isArray(d.history)) migrateHistoryEntries(d.history);
             else throw new Error('format');
@@ -2081,7 +2113,7 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
         const g = ev.target.closest && ev.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
         const rc = ev.target.closest && ev.target.closest('.mcard[data-race]'); if (rc) { openRaceSheet(rc.dataset.race); return; }
         const m = ev.target.closest && ev.target.closest('.mcard[data-k], .mhalf[data-k]'); if (m) { openSheet(m.dataset.k); return; }
-        const f = ev.target.closest && ev.target.closest('#chips [data-f]'); if (f) { FILTER = f.dataset.f; renderDash(); return; }
+        const f = ev.target.closest && ev.target.closest('#chips [data-f], .seeall[data-f]'); if (f) { FILTER = f.dataset.f; renderDash(); return; }
         if (ev.target.id === 'sheet') closeSheet();
     });
     document.getElementById('dashBody').addEventListener('change', ev => {
@@ -2143,7 +2175,7 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     document.getElementById('cBody').addEventListener('click', e => { const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]'); if (dl) deleteRace(dl.dataset.del); else if (ed) editRace(ed.dataset.edit); });
     document.getElementById('wipe').addEventListener('click', () => {
         if (!confirm('Effacer définitivement toutes les données du tableau de bord ?')) return;
-        S = { v: {}, phase: {}, rec: {}, custom: [], races: [] }; saveS(); buildForm(); renderCourse(); renderPhases(false); PERIOD = { m: 'all' }; toast('Données effacées');
+        S = { v: {}, phase: {}, rec: {}, custom: [], races: [], pins: null }; saveS(); buildForm(); renderCourse(); renderPhases(false); PERIOD = { m: 'all' }; toast('Données effacées');
     });
     /* mesurer : sprint F-V et saut */
     bind(['fvTemp', 'fvPress'].concat(Array.from({ length: 8 }, (_, i) => ['fvD' + (i + 1), 'fvT' + (i + 1)]).flat()), calculFV);
