@@ -1197,11 +1197,9 @@ const GROUPS = [
 const ROWS = [
     { k: '10 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 33 },
     { k: '30 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 34 },
-    { k: '30 m lancé', u: 's', g: 'sprint', b: 'min', d: 2, x: 35 },
-    { k: 'Vitesse sur le 30 m lancé', n: 'Vitesse 30 m lancé', u: 'km/h', g: 'sprint', b: 'max', d: 1, x: 36, der: c => { const t = c('30 m lancé'); return t != null && t > 0 ? 30 / t * 3.6 : null; } },
-    { k: '35 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 39 },
-    { k: '60 m', u: 's', g: 'sprint', b: 'min', d: 2, x: 37 },
-    { k: '100 m', u: 's', g: 'sprint', b: 'min', d: 2, x: 38 },
+    { k: '10 m lancé', u: 's', g: 'sprint', b: 'min', d: 2, x: 35 },
+    { k: '30 m lancé', u: 's', g: 'sprint', b: 'min', d: 2, x: 36 },
+    { k: 'Vitesse sur le 30 m lancé', n: 'Vitesse 30 m lancé', u: 'km/h', g: 'sprint', b: 'max', d: 1, x: null, der: c => { const t = c('30 m lancé'); return t != null && t > 0 ? 30 / t * 3.6 : null; } },
     { k: 'RSI', u: 'm/s', g: 'react', b: 'max', d: 2, x: 22 },
     { k: 'Temps de contact', u: 's', g: 'react', b: 'min', d: 3, x: 23 },
     { k: 'Hauteur', n: 'Hauteur (drop jump)', u: 'cm', g: 'react', b: 'max', d: 1, x: 24 },
@@ -1222,23 +1220,23 @@ const ROWS = [
     { k: 'Symétrie SLBJ', u: '%', g: 'horiz', b: 'max', d: 0, x: 9, der: c => sym(c('Single-leg BJ droit'), c('Single-leg BJ gauche')) },
     { k: 'Double BJ', u: 'm', g: 'horiz', b: 'max', d: 2, x: 5 },
     { k: 'Ratio Double BJ / BJ', u: '', g: 'horiz', b: 'max', d: 2, x: 6, der: c => div(c('Double BJ'), c('Broad jump')) },
-    { k: 'Double SLBJ droit', u: 'm', g: 'horiz', b: 'max', d: 2, x: 10 },
-    { k: 'Double SLBJ gauche', u: 'm', g: 'horiz', b: 'max', d: 2, x: 11 },
-    { k: 'Symétrie double SLBJ', u: '%', g: 'horiz', b: 'max', d: 0, x: 12, der: c => sym(c('Double SLBJ droit'), c('Double SLBJ gauche')) },
+    { k: 'Double hop droit', u: 'm', g: 'horiz', b: 'max', d: 2, x: 10 },
+    { k: 'Double hop gauche', u: 'm', g: 'horiz', b: 'max', d: 2, x: 11 },
+    { k: 'Symétrie double hop', u: '%', g: 'horiz', b: 'max', d: 0, x: 12, der: c => sym(c('Double hop droit'), c('Double hop gauche')) },
     { k: 'Triple hop droit', u: 'm', g: 'horiz', b: 'max', d: 2, x: 13 },
     { k: 'Triple hop gauche', u: 'm', g: 'horiz', b: 'max', d: 2, x: 14 },
     { k: 'Symétrie triple hop', u: '%', g: 'horiz', b: 'max', d: 0, x: 15, der: c => sym(c('Triple hop droit'), c('Triple hop gauche')) },
-    { k: 'Bulgarian split squat - charge (6 reps)', n: 'Bulgarian split squat', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 46 },
-    { k: 'Bulgarian split squat - % poids de corps', n: 'Bulgarian · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 47, der: c => pcw(c('Bulgarian split squat - charge (6 reps)'), c) },
-    { k: 'SL RDL - charge (6 reps)', n: 'SL RDL', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 48 },
-    { k: 'SL RDL - % poids de corps', n: 'SL RDL · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 49, der: c => pcw(c('SL RDL - charge (6 reps)'), c) },
-    { k: 'SL Extension mollet - charge (10 reps)', n: 'Extension mollet unilatérale', sub: '10 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 50 },
-    { k: 'Nordic - angle atteint', n: 'Nordic · angle atteint', u: '°', g: 'force', b: 'max', d: 0, x: 51 },
-    { k: 'VMA', u: 'km/h', g: 'endu', b: 'max', d: 1, x: 41 },
-    { k: 'RAST - puissance moyenne', n: 'RAST · puissance moyenne', u: 'W', g: 'endu', b: 'max', d: 0, x: 42 },
-    { k: 'RAST - puissance max', n: 'RAST · puissance max', u: 'W', g: 'endu', b: 'max', d: 0, x: 43 },
-    { k: 'RAST - indice de fatigue', n: 'RAST · indice de fatigue', u: 'W/s', g: 'endu', b: 'min', d: 1, x: 44 },
-    { k: 'Poids de corps', u: 'kg', g: 'corps', b: 'none', d: 1, x: 53 },
+    { k: 'Bulgarian split squat - charge (6 reps)', n: 'Bulgarian split squat', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 43 },
+    { k: 'Bulgarian split squat - % poids de corps', n: 'Bulgarian · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 44, der: c => pcw(c('Bulgarian split squat - charge (6 reps)'), c) },
+    { k: 'SL RDL - charge (6 reps)', n: 'SL RDL', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 45 },
+    { k: 'SL RDL - % poids de corps', n: 'SL RDL · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 46, der: c => pcw(c('SL RDL - charge (6 reps)'), c) },
+    { k: 'SL Extension mollet - charge (10 reps)', n: 'Extension mollet unilatérale', sub: '10 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 47 },
+    { k: 'Nordic - angle atteint', n: 'Nordic · angle atteint', u: '°', g: 'force', b: 'max', d: 0, x: 48 },
+    { k: 'VMA', u: 'km/h', g: 'endu', b: 'max', d: 1, x: 38 },
+    { k: 'RAST - puissance moyenne', n: 'RAST · puissance moyenne', u: 'W', g: 'endu', b: 'max', d: 0, x: 39 },
+    { k: 'RAST - puissance max', n: 'RAST · puissance max', u: 'W', g: 'endu', b: 'max', d: 0, x: 40 },
+    { k: 'RAST - indice de fatigue', n: 'RAST · indice de fatigue', u: 'W/s', g: 'endu', b: 'min', d: 1, x: 41 },
+    { k: 'Poids de corps', u: 'kg', g: 'corps', b: 'none', d: 1, x: 50 },
     { k: 'V0', u: 'm/s', g: 'fv', b: 'max', d: 2, x: null },
     { k: 'F0', u: 'N/kg', g: 'fv', b: 'max', d: 2, x: null },
     { k: 'Pmax', u: 'W/kg', g: 'fv', b: 'max', d: 1, x: null }
@@ -1266,6 +1264,23 @@ function loadS() {
         ['Single-leg BJ droit', 'Single-leg BJ gauche'].forEach(k => { S.v[k] = Object.assign({}, S.v['Single-leg BJ'], S.v[k] || {}); });
         delete S.v['Single-leg BJ']; saveS();
     }
+    if (migrateNames()) saveS();
+}
+const RENAMES = { 'Double SLBJ droit': 'Double hop droit', 'Double SLBJ gauche': 'Double hop gauche' };
+function migrateNames() {                     // anciens noms de lignes → noms actuels (feuille Excel)
+    let ch = false;
+    Object.keys(RENAMES).forEach(o => {
+        const n = RENAMES[o];
+        if (S.v[o]) { S.v[n] = Object.assign({}, S.v[o], S.v[n] || {}); delete S.v[o]; ch = true; }
+        if (S.rec && S.rec[o] != null) { if (S.rec[n] == null) S.rec[n] = S.rec[o]; delete S.rec[o]; ch = true; }
+        if (S.pins && S.pins.indexOf(o) >= 0) { S.pins = S.pins.map(k => k === o ? n : k); ch = true; }
+    });
+    ['60 m', '100 m'].forEach(k => { if (S.v[k]) { delete S.v[k]; ch = true; } });     // les courses ont leur propre onglet
+    if (S.rec) ['60 m', '100 m'].forEach(k => { if (k in S.rec) { delete S.rec[k]; ch = true; } });
+    const L = '35 m départ arrêté';
+    if (S.v[L] && !ROWS.some(r => r.k === L) && !(S.custom || []).some(r => r.k === L)) { (S.custom = S.custom || []).push({ k: L, u: 's', g: 'sprint', b: 'min', d: 2, x: null, custom: true }); ch = true; }
+    if (S.pins) { const p = S.pins.filter(k => k !== '35 m départ arrêté' || S.v[L]); if (p.length !== S.pins.length) { S.pins = p; ch = true; } }
+    return ch;
 }
 function saveS() { return lsSet('perf_suivi', S); }
 function allDates() {
@@ -1452,7 +1467,7 @@ function sparkSvg(pts, trendCls) {
     return '<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none"><polyline points="' + path + '" fill="none" style="stroke:var(--mute)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
            '<circle cx="' + X(v.length - 1).toFixed(1) + '" cy="' + Y(v[v.length - 1]).toFixed(1) + '" r="3.2" style="fill:var(--acc)"/></svg>';
 }
-const DEFAULT_PINS = ['race:60 m', 'race:100 m', '35 m départ arrêté', 'RSI', 'RSI droit', 'CMJ', 'Broad jump', 'Bulgarian split squat - charge (6 reps)', 'Poids de corps'];
+const DEFAULT_PINS = ['race:60 m', 'race:100 m', '30 m départ arrêté', 'RSI', 'RSI droit', 'CMJ', 'Broad jump', 'Bulgarian split squat - charge (6 reps)', 'Poids de corps'];
 function pinKey(k) { const P = PAIRS.find(q => q.d === k || q.g === k || q.s === k); return P ? P.d : k; }
 function pinList() { return S.pins || DEFAULT_PINS; }
 function isPinned(k) { return pinList().indexOf(pinKey(k)) >= 0; }
@@ -1472,7 +1487,7 @@ const PAIRS = [
     { n: 'Temps de contact', d: 'Temps de contact droit', g: 'Temps de contact gauche' },
     { n: 'Hauteur (drop jump)', d: 'Hauteur droit', g: 'Hauteur gauche' },
     { n: 'Single-leg BJ', d: 'Single-leg BJ droit', g: 'Single-leg BJ gauche', s: 'Symétrie SLBJ' },
-    { n: 'Double SLBJ', d: 'Double SLBJ droit', g: 'Double SLBJ gauche', s: 'Symétrie double SLBJ' },
+    { n: 'Double hop', d: 'Double hop droit', g: 'Double hop gauche', s: 'Symétrie double hop' },
     { n: 'Triple hop', d: 'Triple hop droit', g: 'Triple hop gauche', s: 'Symétrie triple hop' }
 ];
 function recentHtml(r, st, short) {   // moyenne des 3 dernières mesures + écart avec la mesure précédente
@@ -1776,11 +1791,11 @@ function saveForm() {
     else toast('Sauvegarde impossible dans ce navigateur');
 }
 function xlColumn(date) {
-    const lines = new Array(53).fill('');
+    const lines = new Array(50).fill('');
     const [y, m, d] = date.split('-'); lines[0] = d + '/' + m + '/' + y;
     lines[1] = S.phase[date] || '';
     ROWS.concat(S.custom || []).forEach(r => {
-        if (!r.x || r.der) return;
+        if (!r.x || r.der || r.x > 50) return;
         const v = rawCell(r.k, date); if (v != null) lines[r.x - 1] = String(v).replace('.', ',');
     });
     return lines.join('\n');
@@ -1912,6 +1927,7 @@ function parseDateCell(v) {
     if (typeof v === 'string') { const m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/.exec(v.trim()); if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); } if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10); }
     return null;
 }
+const IMPORT_ALIAS = { 'double slbj droit': 'Double hop droit', 'double slbj gauche': 'Double hop gauche' };
 const normL = s => String(s).toLowerCase().replace(/\s+/g, ' ').trim();
 function extractXls(cells) {
     const C = (c, r) => cells[c + ',' + r];
@@ -1936,7 +1952,8 @@ function extractXls(cells) {
             continue;
         }
         if (L.indexOf('ratio') === 0 || L.indexOf('% poids') >= 0) continue;   // lignes calculées par l'appli
-        const kr = known[L], ar = C(27, r);
+        if (L === '60 m' || L === '100 m' || L.indexOf('symétrie') === 0 || L.indexOf('symetrie') === 0) continue;   // courses / lignes calculées
+        const kr = known[L] || known[normL(IMPORT_ALIAS[L] || '')], ar = C(27, r);
         if (kr) { if (kr.der) continue; if (Object.keys(vals).length) { out.v[kr.k] = vals; out.rowsFound++; } if (typeof ar === 'number') out.rec[kr.k] = ar; }
         else if (Object.keys(vals).length) {
             const nr = { k: label.trim(), u: typeof unit === 'string' ? unit : '', g: grp, b: 'max', d: 2, x: r, custom: true };
