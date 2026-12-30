@@ -1956,7 +1956,9 @@ function extractXls(cells) {
         const kr = known[L] || known[normL(IMPORT_ALIAS[L] || '')], ar = C(27, r);
         if (kr) { if (kr.der) continue; if (Object.keys(vals).length) { out.v[kr.k] = vals; out.rowsFound++; } if (typeof ar === 'number') out.rec[kr.k] = ar; }
         else if (Object.keys(vals).length) {
-            const nr = { k: label.trim(), u: typeof unit === 'string' ? unit : '', g: grp, b: 'max', d: 2, x: r, custom: true };
+            const u = typeof unit === 'string' ? unit.trim() : '', lowBetter = /^(s|ms|°?s|W\/s)$/i.test(u) && !/^(vitesse|puissance)/i.test(L);   // un temps : plus petit = mieux
+            const dec = { s: 2, ms: 0, cm: 1, m: 2, kg: 1, '%': 0, 'km/h': 1, 'm/s': 2, w: 0, '°': 0 }[u.toLowerCase()];
+            const nr = { k: label.trim(), u: u, g: grp, b: lowBetter ? 'min' : 'max', d: dec == null ? 2 : dec, x: r, custom: true };
             out.custom.push(nr); out.v[nr.k] = vals; out.rowsFound++; out.ignored.push(nr.k);
         }
     }
@@ -1971,7 +1973,7 @@ async function handleXlsx(file) {
         PENDING = r;
         const pts = Object.keys(r.v).reduce((n, k) => n + Object.keys(r.v[k]).length, 0);
         document.getElementById('impSum').innerHTML = '<p><b>' + r.dates.length + '</b> séances (du ' + fDate(r.dates[0], true) + ' au ' + fDate(r.dates[r.dates.length - 1], true) + ')</p><p><b>' + r.rowsFound + '</b> tests · <b>' + pts + '</b> valeurs · ' + Object.keys(r.phase).length + ' phase(s)' + (r.races ? ' · <b>' + r.races.length + '</b> course(s)' : '') + '</p>' +
-            (r.ignored.length ? '<p class="note" style="margin:4px 0 0">Lignes ajoutées telles quelles : ' + esc(r.ignored.join(', ')) + '</p>' : '');
+            (r.ignored.length ? '<p class="note" style="margin:4px 0 0">Nouvelles lignes détectées et ajoutées (dans leur catégorie) : ' + esc(r.ignored.join(', ')) + '</p>' : '');
         document.getElementById('impBox').style.display = '';
     } catch (e) { setText('impMsg', 'Import impossible : ' + e.message); }
 }
