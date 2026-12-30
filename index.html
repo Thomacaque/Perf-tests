@@ -132,6 +132,19 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
 .sheetbtns { display: flex; gap: 8px; }
 .x.pin { color: var(--mute); } .x.pin.on { color: var(--acc); }
 .star { color: var(--acc); }
+.diagcard { padding: 14px; margin-bottom: 12px; }
+.diag-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.dgi { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.dgi:first-of-type { border-top: 0; }
+.dgd { flex: 0 0 10px; height: 10px; border-radius: 50%; margin-top: 5px; background: var(--mute); }
+.dgd.s1 { background: var(--bad); } .dgd.s2 { background: #d9480f; }
+.dgt { font-weight: 700; font-size: 0.9rem; } .dgl { font-size: 0.78rem; color: var(--mute); margin-top: 2px; }
+.dgbtn { display: flex; gap: 8px; margin-top: 8px; }
+.crit { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); font-size: 0.88rem; }
+.crit .ck { flex: 0 0 22px; font-weight: 800; }
+.crit .ck.ok { color: var(--good); } .crit .ck.no { color: var(--bad); } .crit .ck.na { color: var(--mute); }
+.crit label { display: flex; gap: 8px; align-items: flex-start; }
+.hint { background: var(--card2, #f4f1ea); border-radius: 10px; padding: 9px 11px; font-size: 0.84rem; margin: 0 0 10px; }
 .gauge { position: relative; height: 8px; border-radius: 4px; background: var(--line); margin: 7px 0 4px; }
 .gauge .gf { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: #2f9e44; }
 .gauge.warn .gf { background: #d9480f; }
@@ -279,6 +292,7 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
                 <option value="cmj">Saut (CMJ / SJ)</option>
                 <option value="rsi">Drop jump (RSI)</option>
                 <option value="sprint">Sprint : temps de passage</option>
+                <option value="foulee">Sprint : analyse de foulée</option>
             </select>
         </div>
         <details id="camDet">
@@ -289,6 +303,10 @@ summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; padding: 6px 0;
             <p class="note">Préréglé pour un ralenti iPhone 240 img/s lu à 30 img/s.</p>
         </details>
         <div class="input-group" id="vidDistWrap" style="display:none"><label>Distances des passages (m, séparées par des virgules)</label><input type="text" id="vidDists" value="10, 20, 30, 40"></div>
+        <div id="vidStrideWrap" style="display:none">
+            <div class="input-group"><label>Pied du premier appui</label><select id="vidFoot"><option value="D">Droit</option><option value="G">Gauche</option></select></div>
+            <div class="input-group"><label>Vitesse de course en m/s (facultatif, donne la longueur de pas)</label><input type="text" inputmode="decimal" id="vidSpeed" placeholder="ex. 8,5"></div>
+        </div>
         <div class="input-group"><label>Vidéo</label><input type="file" id="vidFile" accept="video/*"></div>
 </div>
         <div class="vgrid"><div class="vleft card">
@@ -756,6 +774,7 @@ function vidLabels() {
     const m = vidMode();
     if (m === 'cmj') return ['Décollage', 'Atterrissage'];
     if (m === 'rsi') return ['Impact au sol', 'Décollage', 'Atterrissage'];
+    if (m === 'foulee') return [1, 2, 3, 4, 5].reduce((a, i) => a.concat(['Appui ' + i + ' · impact', 'Appui ' + i + ' · décollage']), []);
     return ['Départ (premier mouvement)'].concat((vidDists() || []).map(d => 'Passage à ' + d + ' m'));
 }
 function vidUpdateInfo() {
@@ -961,6 +980,61 @@ function vidFootEvents(ys, H, win) {
     let landing = l0.a; while (landing < l0.b - 1 && y5[landing] < pl - tol) landing++;
     return { contact: contact, takeoff: takeoff, landing: landing, amp: A, y: y5 };
 }
+function strideCalc(marks, cap, foot, speed) {
+    const C = [];
+    for (let i = 0; i + 1 < marks.length; i += 2) {
+        const a = marks[i], b = marks[i + 1];
+        if (a == null || b == null || b <= a || (C.length && a <= C[C.length - 1].to)) break;
+        C.push({ td: a, to: b, gct: (b - a) / cap * 1000, foot: (i / 2) % 2 === 0 ? foot : (foot === 'D' ? 'G' : 'D') });
+    }
+    if (!C.length) return null;
+    const avg = a => a.reduce((p, q) => p + q, 0) / a.length, steps = [];
+    for (let i = 0; i + 1 < C.length; i++) steps.push({ step: (C[i + 1].td - C[i].td) / cap * 1000, flight: (C[i + 1].td - C[i].to) / cap * 1000 });
+    const r = { contacts: C, steps: steps, gct: avg(C.map(c => c.gct)), dt: 1000 / cap };
+    if (steps.length) {
+        r.step = avg(steps.map(x => x.step)); r.flight = avg(steps.map(x => x.flight)); r.freq = 1000 / r.step;
+        if (speed > 0) r.len = speed / r.freq;
+    }
+    const f = k => C.filter(c => c.foot === k).map(c => c.gct);
+    if (f('D').length >= 2 && f('G').length >= 2) { r.D = avg(f('D')); r.G = avg(f('G')); }
+    return r;
+}
+function vidStanceEvents(ys, H, win) {      // appuis successifs d'un sprint (indicatif)
+    const n = ys.length, ok = [];
+    for (let i = 0; i < n; i++) if (ys[i] != null) ok.push(i);
+    if (ok.length < n * 0.5) return null;
+    const y = new Array(n);
+    for (let i = 0, k = 0; i < n; i++) {
+        while (k < ok.length - 1 && ok[k + 1] <= i) k++;
+        const a = ok[k], b = ok[Math.min(k + 1, ok.length - 1)];
+        y[i] = ys[i] != null ? ys[i] : (i <= ok[0] ? ys[ok[0]] : i >= ok[ok.length - 1] ? ys[ok[ok.length - 1]] : ys[a] + (ys[b] - ys[a]) * (i - a) / (b - a));
+    }
+    const y5 = y.map((_, i) => { const w = []; for (let k = -2; k <= 2; k++) w.push(y[Math.max(0, Math.min(n - 1, i + k))]); return w.sort((p, q) => p - q)[2]; });
+    const sorted = y5.slice().sort((p, q) => p - q);
+    const G = sorted[Math.floor(n * 0.85)], A = G - sorted[Math.floor(n * 0.03)];
+    if (A < H * 0.05) return null;
+    const tol = Math.max(1.5, 0.12 * A);
+    const on = y5.map(v => v >= G - tol);
+    const R = 3, segs = []; let st = on[0], start = 0;
+    for (let i = 1; i < n; i++) {
+        if (on[i] !== st) {
+            let k = 0; while (k < R && i + k < n && on[i + k] === on[i]) k++;
+            if (k >= R || i + k >= n) { segs.push({ on: st, a: start, b: i }); st = on[i]; start = i; }
+        }
+    }
+    segs.push({ on: st, a: start, b: n });
+    const out = [], tolC = Math.max(0.8, 0.04 * A);
+    segs.forEach((sg, k) => {
+        if (!sg.on || k === 0 || k === segs.length - 1) return;                       // appuis incomplets aux bords écartés
+        if (sg.b - sg.a < 3) return;
+        const w = y5.slice(sg.a + ((sg.b - sg.a) >> 1), sg.b).sort((p, q) => p - q), pc = w[w.length >> 1];
+        let a = sg.a; while (a < sg.b - 1 && y5[a] < pc - tolC) a++;
+        let b = sg.b; while (b > a + 1 && y5[b - 1] < pc - tolC) b--;
+        out.push({ a: a, b: b });
+    });
+    if (!out.length) return null;
+    return { contacts: out, amp: A, y: y5 };
+}
 function vidDrawCurve() {
     const cv = document.getElementById('vidCurve'), y = VID.curve;
     if (!y || !y.length) { cv.style.display = 'none'; return; }
@@ -1023,13 +1097,18 @@ async function vidAuto() {
         st('Analyse du mouvement du pied…');
         await new Promise(r => setTimeout(r, 30));
         const ys = vidFootBottoms(fr, W, H);
-        const ev = vidFootEvents(ys, H, Math.round(0.9 * capFps()));
+        const ev = mode === 'foulee' ? vidStanceEvents(ys, H) : vidFootEvents(ys, H, Math.round(0.9 * capFps()));
         if (!ev) { VID.curve = null; st('Aucun saut net détecté (caméra fixe, pied visible, fond stable). Place les marques à la main.'); }
         else {
             VID.marks = new Array(10).fill(null);
-            if (mode === 'rsi') { VID.marks[0] = ev.contact; VID.marks[1] = ev.takeoff; VID.marks[2] = ev.landing; }
-            else { VID.marks[0] = ev.takeoff; VID.marks[1] = ev.landing; }
-            st('Marques placées automatiquement. Vérifie chacune avec « Aller » et corrige-la image par image si besoin.');
+            if (mode === 'foulee') {
+                ev.contacts.slice(0, 5).forEach((c, i) => { VID.marks[2 * i] = c.a; VID.marks[2 * i + 1] = c.b; });
+                st(Math.min(5, ev.contacts.length) + ' appui(s) détecté(s). C\'est une indication : vérifie chaque marque avec « Aller » et corrige-la image par image.');
+            } else {
+                if (mode === 'rsi') { VID.marks[0] = ev.contact; VID.marks[1] = ev.takeoff; VID.marks[2] = ev.landing; }
+                else { VID.marks[0] = ev.takeoff; VID.marks[1] = ev.landing; }
+                st('Marques placées automatiquement. Vérifie chacune avec « Aller » et corrige-la image par image si besoin.');
+            }
             keep = VID.marks[0]; VID.curve = ev.y;
         }
     } catch (e) {
@@ -1087,6 +1166,21 @@ function videoCompute() {
         if (pts.length < 3) { line('Au moins 3 passages sont nécessaires pour le profil F-V.'); return; }
         line('Précision : ± ' + dt.toFixed(1) + ' ms par marque');
         VID.result = { mode: 'sprint', pts: pts };
+    } else if (mode === 'foulee') {
+        const sp = parseFloat(String(document.getElementById('vidSpeed').value).replace(',', '.'));
+        const r = strideCalc(VID.marks, cap, document.getElementById('vidFoot').value, sp);
+        if (!r) { line('Marque au moins un appui (impact puis décollage).'); return; }
+        r.contacts.forEach((c, i) => line('Appui ' + (i + 1) + ' (' + (c.foot === 'D' ? 'droit' : 'gauche') + ') : contact ' + c.gct.toFixed(0) + ' ms'));
+        line('<b>Contact moyen : ' + r.gct.toFixed(0) + ' ms</b> (± ' + r.dt.toFixed(0) + ' ms par marque)');
+        if (r.steps.length) {
+            line('Temps de vol moyen : ' + r.flight.toFixed(0) + ' ms · temps d\'un pas : ' + r.step.toFixed(0) + ' ms');
+            line('<b>Fréquence de pas : ' + r.freq.toFixed(2) + ' Hz</b>' + (r.len ? ' · longueur de pas : ' + r.len.toFixed(2) + ' m' : ''));
+        } else line('Marque au moins deux appuis pour obtenir la fréquence et le temps de vol.');
+        if (r.D != null) line('Droit ' + r.D.toFixed(0) + ' ms · gauche ' + r.G.toFixed(0) + ' ms (écart ' + (Math.abs(r.D - r.G) / Math.max(r.D, r.G) * 100).toFixed(0) + ' %)');
+        if (r.gct < 60 || r.gct > 350) w.push('Contact de ' + r.gct.toFixed(0) + ' ms peu plausible pour un sprint : vérifie les marques.');
+        else if (r.gct > 200) w.push('Contact long : normal sur les premiers appuis du départ, moins en course lancée.');
+        if (r.freq && (r.freq < 2.5 || r.freq > 5.8)) w.push('Fréquence de pas invraisemblable : vérifie les marques.');
+        VID.result = { mode: 'foulee', gct: r.gct, freq: r.freq || null };
     } else {
         const r = videoCalcJump(mode, VID.marks, cap);
         if (!r) { line('Place les marques dans l\'ordre chronologique pour obtenir le résultat.'); return; }
@@ -1112,7 +1206,10 @@ function vidModeChanged() {
     VID.marks = new Array(10).fill(null);
     document.getElementById('vidDistWrap').style.display = mode === 'sprint' ? '' : 'none';
     document.getElementById('vidAutoWrap').style.display = mode === 'sprint' ? 'none' : '';
-    document.getElementById('vidUse').textContent = mode === 'sprint' ? 'Envoyer au profil F-V' : 'Utiliser dans Sauts';
+    document.getElementById('vidStrideWrap').style.display = mode === 'foulee' ? '' : 'none';
+    document.getElementById('vidUse').textContent = mode === 'sprint' ? 'Envoyer au profil F-V' : mode === 'foulee' ? 'Enregistrer dans Sprint' : 'Utiliser dans Sauts';
+    if (mode === 'foulee' && !document.getElementById('vidSpeed').value) { const l = series('30 m lancé', true); if (l.length && l[l.length - 1].v > 0) document.getElementById('vidSpeed').value = (30 / l[l.length - 1].v).toFixed(2).replace('.', ','); }
+    setText('vidAutoSt', mode === 'foulee' ? 'Filme de côté, caméra fixe, le coureur passe devant. Détecte les appuis (5 au maximum), puis vérifie-les.' : 'Place les marques (impact, décollage, atterrissage) tout seul ; tu les ajustes ensuite.');
     vidRenderMarks(); videoCompute();
 }
 function openVideo(mode) {
@@ -1124,6 +1221,13 @@ function openVideo(mode) {
 function useVideoResult() {
     const r = VID.result;
     if (!r) return;
+    if (r.mode === 'foulee') {
+        const cells = { 'Contact au sol sprint': round(r.gct / 1000, 3) };
+        if (r.freq) cells['Fréquence de pas'] = round(r.freq, 2);
+        setCells(todayStr(), cells, true);
+        if (saveS()) toast('Enregistré dans Sprint (' + fDate(todayStr()) + ')', 'Voir', () => go('dash')); else toast('Sauvegarde impossible dans ce navigateur');
+        return;
+    }
     if (r.mode === 'sprint') {
         for (let i = 1; i <= 8; i++) {
             const p = r.pts[i - 1];
@@ -1199,6 +1303,8 @@ const ROWS = [
     { k: '30 m départ arrêté', u: 's', g: 'sprint', b: 'min', d: 2, x: 34 },
     { k: '10 m lancé', u: 's', g: 'sprint', b: 'min', d: 2, x: 35 },
     { k: '30 m lancé', u: 's', g: 'sprint', b: 'min', d: 2, x: 36 },
+    { k: 'Contact au sol sprint', u: 's', g: 'sprint', b: 'min', d: 3, x: null },
+    { k: 'Fréquence de pas', u: 'Hz', g: 'sprint', b: 'max', d: 2, x: null },
     { k: 'Vitesse sur le 30 m lancé', n: 'Vitesse 30 m lancé', u: 'km/h', g: 'sprint', b: 'max', d: 1, x: null, der: c => { const t = c('30 m lancé'); return t != null && t > 0 ? 30 / t * 3.6 : null; } },
     { k: 'RSI', u: 'm/s', g: 'react', b: 'max', d: 2, x: 22 },
     { k: 'Temps de contact', u: 's', g: 'react', b: 'min', d: 3, x: 23 },
@@ -1231,7 +1337,7 @@ const ROWS = [
     { k: 'SL RDL - charge (6 reps)', n: 'SL RDL', sub: '6 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 45 },
     { k: 'SL RDL - % poids de corps', n: 'SL RDL · % poids de corps', u: '%', g: 'force', b: 'max', d: 0, x: 46, der: c => pcw(c('SL RDL - charge (6 reps)'), c) },
     { k: 'SL Extension mollet - charge (10 reps)', n: 'Extension mollet unilatérale', sub: '10 reps', u: 'kg', g: 'force', b: 'max', d: 1, x: 47 },
-    { k: 'Nordic - angle atteint', n: 'Nordic · angle atteint', u: '°', g: 'force', b: 'max', d: 0, x: 48 },
+    { k: 'Nordic - angle atteint', n: 'Nordic · angle atteint', u: '°', g: 'force', b: 'min', d: 0, x: 48 },
     { k: 'VMA', u: 'km/h', g: 'endu', b: 'max', d: 1, x: 38 },
     { k: 'RAST - puissance moyenne', n: 'RAST · puissance moyenne', u: 'W', g: 'endu', b: 'max', d: 0, x: 39 },
     { k: 'RAST - puissance max', n: 'RAST · puissance max', u: 'W', g: 'endu', b: 'max', d: 0, x: 40 },
@@ -1242,7 +1348,7 @@ const ROWS = [
     { k: 'Pmax', u: 'W/kg', g: 'fv', b: 'max', d: 1, x: null }
 ];
 const XL_ORDER = ['x'];   // lignes Excel de 4 à 35
-let S = { v: {}, phase: {}, rec: {}, custom: [], races: [], pins: null };   // v[clé][date] = nombre
+let S = { v: {}, phase: {}, rec: {}, custom: [], races: [], pins: null, ready: {}, crit: {} };   // v[clé][date] = nombre
 
 function sym(a, b) { return (a != null && b != null && a > 0 && b > 0) ? Math.min(a, b) / Math.max(a, b) * 100 : null; }
 function div(a, b) { return (a != null && b != null && b > 0) ? a / b : null; }
@@ -1258,7 +1364,7 @@ function nf(x, d) { return (x == null || !isFinite(x)) ? '-' : x.toLocaleString(
 
 function loadS() {
     const d = lsGet('perf_suivi', null);
-    if (d && d.v) S = { v: d.v || {}, phase: d.phase || {}, rec: d.rec || {}, custom: d.custom || [], races: d.races || [], pins: d.pins || null };
+    if (d && d.v) S = { v: d.v || {}, phase: d.phase || {}, rec: d.rec || {}, custom: d.custom || [], races: d.races || [], pins: d.pins || null, ready: d.ready || {}, crit: d.crit || {} };
     migrateOld();
     if (S.v['Single-leg BJ']) {                                // ancienne ligne sans jambe : copiée des deux côtés
         ['Single-leg BJ droit', 'Single-leg BJ gauche'].forEach(k => { S.v[k] = Object.assign({}, S.v['Single-leg BJ'], S.v[k] || {}); });
@@ -1586,6 +1692,187 @@ function openRaceSheet(ev) {
     hit.addEventListener('pointerdown', sel); hit.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) sel(e); });
     document.getElementById('sheetX').addEventListener('click', closeSheet); bindPin('race:' + ev);
 }
+
+/* =====================================================================
+   DIAGNOSTIC : priorités, critères de reprise, retests
+   ===================================================================== */
+const DAY = 86400000;
+function daysAgo(d) { return Math.round((Date.now() - dObj(d).getTime()) / DAY); }
+const STAG_ROWS = ['Broad jump', 'Single-leg BJ droit', 'Single-leg BJ gauche', 'Squat jump', 'CMJ', 'RSI', 'RSI droit', 'RSI gauche', 'Bulgarian split squat - charge (6 reps)', 'SL RDL - charge (6 reps)'];
+const RETEST_DAYS = { horiz: 21, vert: 28, react: 21, sprint: 28, force: 28, endu: 56 };
+const NEVER_ROWS = ['30 m lancé', '10 m départ arrêté', 'Nordic - angle atteint'];
+function leverFor(r) {
+    if (/charge/.test(r.k)) return 'sans matériel en plus : tempo lent (3 s à la descente), isométrie de 20 à 30 s en bas, ou moins de répétitions à la même charge avec une intention explosive.';
+    if (r.g === 'horiz') return 'bonds horizontaux (triple hop, 5 bonds), côtes courtes et poussée de hanche.';
+    if (r.g === 'vert') return 'varier les stimuli : pliométrie, sauts chargés légers, travail de force explosive.';
+    if (r.g === 'react') return 'contacts courts : pogos, drop jumps bas, montées sur pointes lentes et lourdes.';
+    return 'changer de stimulus ou de charge.';
+}
+function stagnation(k) {
+    const r = rowOf(k); if (!r) return null;
+    const s = series(k, true); if (s.length < 4) return null;
+    const cut = Date.now() - 42 * DAY;
+    const old = s.filter(p => dObj(p.date).getTime() < cut), rec = s.filter(p => dObj(p.date).getTime() >= cut);
+    if (old.length < 2 || rec.length < 2) return null;
+    const pick = a => r.b === 'min' ? Math.min.apply(null, a.map(p => p.v)) : Math.max.apply(null, a.map(p => p.v));
+    const bo = pick(old), br = pick(rec);
+    const gain = (r.b === 'min' ? (bo - br) / bo : (br - bo) / bo) * 100;
+    return gain < 2.5 ? { k: k, gain: gain, r: r } : null;
+}
+function gainSince(k, days) {
+    const s = series(k, true); if (s.length < 2) return null;
+    const last = s[s.length - 1], lim = dObj(last.date).getTime() - days * DAY;
+    let ref = null; s.forEach(p => { if (dObj(p.date).getTime() <= lim) ref = p; });
+    return ref && ref.v ? (last.v - ref.v) / Math.abs(ref.v) * 100 : null;
+}
+function sameSeries(a, b) { return a.length >= 3 && a.length === b.length && a.every((p, i) => p.date === b[i].date && p.v === b[i].v); }
+function injuryPhase() { const ph = currentPhase(); return !!(ph && /isch|blessure|retour/i.test(ph.t)); }
+function critList() {
+    const L = [], ok = (c, t, note) => L.push({ st: c === true ? 'ok' : c === false ? 'no' : 'na', t: t, note: note || '' });
+    [['Symétrie RSI', 'RSI droit', 'RSI gauche', 'Symétrie RSI'], ['Symétrie SLBJ', 'Single-leg BJ droit', 'Single-leg BJ gauche', 'Symétrie du saut sur une jambe'], ['Symétrie double hop', 'Double hop droit', 'Double hop gauche', 'Symétrie du double hop'], ['Symétrie triple hop', 'Triple hop droit', 'Triple hop gauche', 'Symétrie du triple hop']].forEach(c => {
+        const s = series(c[0], true), d = series(c[1], true), g = series(c[2], true);
+        if (!s.length) { ok(null, c[3] + ' ≥ 90 %', 'pas encore mesurée'); return; }
+        if (sameSeries(d, g)) { ok(null, c[3] + ' ≥ 90 %', 'valeurs identiques à droite et à gauche : à mesurer séparément'); return; }
+        const v = s[s.length - 1].v; ok(v >= 90, c[3] + ' ≥ 90 %', 'dernière : ' + nf(v, 0) + ' %');
+    });
+    const rc = (k, lab, wk) => { const l = sLast(k); if (!l) ok(null, lab, 'jamais mesuré'); else ok(daysAgo(l.date) <= wk * 7, lab, 'dernière mesure il y a ' + daysAgo(l.date) + ' jours'); };
+    rc('Nordic - angle atteint', 'Nordic mesuré depuis moins de 6 semaines', 6);
+    rc('SL RDL - charge (6 reps)', 'RDL unilatéral mesuré depuis moins de 6 semaines', 6);
+    return L;
+}
+function sLast(k) { const s = series(k, true); return s.length ? s[s.length - 1] : null; }
+function diagItems() {
+    const it = [];
+    // asymétries
+    PAIRS.forEach(P => {
+        if (!P.s) return;
+        const ss = series(P.s, true), sd = series(P.d, true), sg = series(P.g, true);
+        if (!ss.length) return;
+        if (sameSeries(sd, sg)) { it.push({ sev: 3, t: P.n + ' : droite et gauche identiques à chaque séance', l: 'mesure chaque jambe séparément pour obtenir une vraie symétrie.' }); return; }
+        const v = ss[ss.length - 1].v;
+        if (v < 90) {
+            const dv = sd.length ? sd[sd.length - 1].v : null, gv = sg.length ? sg[sg.length - 1].v : null;
+            const weak = dv != null && gv != null && dv !== gv ? (dv < gv ? 'droite' : 'gauche') : '';
+            it.push({ sev: v < 85 ? 1 : 2, t: 'Symétrie ' + P.n + ' : ' + nf(v, 0) + ' %' + (weak ? ' · jambe ' + weak + ' plus faible' : ''), l: 'travail unilatéral ciblé sur la jambe faible (pogos, drop jumps bas, BSS), sans réduire le côté fort. Repère courant : 90 %.' });
+        }
+    });
+    // contact plus court mais hauteur perdue
+    [['droit', 'droite'], ['gauche', 'gauche']].forEach(c => {
+        const ct = series('Temps de contact ' + c[0], true), ht = series('Hauteur ' + c[0], true);
+        if (ct.length < 2 || ht.length < 2) return;
+        const c1 = ct[ct.length - 1], c0 = ct[ct.length - 2], h1 = ht[ht.length - 1], h0 = ht[ht.length - 2];
+        if (c1.date !== h1.date || c0.date !== h0.date) return;
+        if ((c1.v - c0.v) / c0.v <= -0.05 && (h1.v - h0.v) / h0.v <= -0.05)
+            it.push({ sev: 2, t: 'Jambe ' + c[1] + ' : contact plus court mais hauteur en baisse', l: 'le RSI ne progresse pas si la hauteur diminue. Garde la raideur sans écraser le saut.' });
+    });
+    // transfert vertical -> horizontal
+    const gv = gainSince('CMJ', 49), gh = gainSince('Broad jump', 49);
+    if (gv != null && gh != null && gv >= 8 && gh < 3) it.push({ sev: 2, t: 'Transfert horizontal limité : CMJ +' + nf(gv, 0) + ' %, broad jump ' + (gh > 0 ? '+' : '') + nf(gh, 0) + ' % en 8 semaines', l: 'ajoute du travail horizontal (triple hop, 5 bonds, côtes courtes, poussée de hanche).' });
+    // stagnation (au plus 2)
+    STAG_ROWS.map(stagnation).filter(Boolean).slice(0, 2).forEach(x => it.push({ sev: 2, t: rName(x.r) + ' stagne depuis plus de 6 semaines', l: leverFor(x.r) }));
+    // ratio CMJ / SJ
+    const rt = series('Ratio CMJ / SJ', true); if (rt.length && rt[rt.length - 1].v < 1.05) it.push({ sev: 3, t: 'Ratio CMJ / SJ bas (' + nf(rt[rt.length - 1].v, 2) + ')', l: 'peu d\'utilisation de l\'élasticité : travaille la contre-mouvement et la pliométrie.' });
+    // données manquantes
+    const inj = injuryPhase();
+    if (inj && !sLast('Nordic - angle atteint')) it.push({ sev: 1, t: 'Nordic jamais mesuré', l: 'mesure l\'angle atteint pour suivre la force excentrique des ischios pendant la reprise.' });
+    const sprintRows = ['10 m départ arrêté', '30 m départ arrêté', '10 m lancé', '30 m lancé'];
+    const lastSprint = Math.min.apply(null, sprintRows.map(k => { const l = sLast(k); return l ? daysAgo(l.date) : 1e9; }).concat((S.races || []).map(r => daysAgo(r.date))));
+    if (lastSprint > 90) it.push({ sev: inj ? 3 : 2, t: lastSprint > 1e8 ? 'Aucun chrono de sprint enregistré' : 'Aucun chrono de sprint depuis ' + (lastSprint > 365 ? 'plus de ' + Math.floor(lastSprint / 365) + ' an' + (lastSprint >= 730 ? 's' : '') : lastSprint + ' jours'), l: 'mesure un 30 m lancé et un 10 m départ arrêté : sans eux, la progression en sprint n\'est pas vérifiée.' });
+    // retests
+    const late = retestList();
+    if (late.length) it.push({ sev: 3, t: 'À remesurer : ' + late.slice(0, 2).map(x => x.name + (x.never ? ' (jamais mesuré)' : ' (' + x.days + ' j)')).join(', ') + (late.length > 2 ? ' et ' + (late.length - 2) + ' autre(s)' : ''), l: 'une mesure plus récente rend les tendances fiables.' });
+    return it.sort((a, b) => a.sev - b.sev);
+}
+function retestList() {
+    const out = [];
+    allRows().forEach(r => {
+        if (r.der || r.b === 'none' || !RETEST_DAYS[r.g]) return;
+        const s = series(r.k, true);
+        if (s.length < 2) return;
+        const dg = daysAgo(s[s.length - 1].date);
+        if (dg > RETEST_DAYS[r.g]) out.push({ k: r.k, name: rName(r) + (r.sub ? ' · ' + r.sub : ''), days: dg, never: false });
+    });
+    NEVER_ROWS.forEach(k => { const r = rowOf(k); if (r && !series(k, true).length) out.push({ k: k, name: rName(r), days: null, never: true }); });
+    return out.sort((a, b) => (b.days == null ? 1e9 : b.days) - (a.days == null ? 1e9 : a.days));
+}
+function diagCardHtml() {
+    const it = diagItems(), top = it.slice(0, 3);
+    return '<div class="card diagcard"><div class="diag-h"><span class="eyebrow">Priorités</span><button class="seeall" data-diag="1">Détails ›</button></div>' +
+        (top.length ? top.map(x => '<div class="dgi"><span class="dgd s' + x.sev + '"></span><div><div class="dgt">' + esc(x.t) + '</div><div class="dgl">' + esc(x.l) + '</div></div></div>').join('')
+                    : '<p class="note" style="margin:0">Rien de prioritaire pour le moment.</p>') +
+        '<div class="dgbtn"><button class="btn sec" style="min-height:0;padding:7px 12px" data-ready="1">Forme du jour</button></div></div>';
+}
+function openPanel(html) {
+    document.getElementById('sheetPanel').innerHTML = html;
+    const sh = document.getElementById('sheet'); sh.classList.add('open'); sh.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden'; sh.dataset.k = '';
+    const x = document.getElementById('sheetX'); if (x) x.addEventListener('click', closeSheet);
+}
+function openDiag() {
+    const it = diagItems(), inj = injuryPhase(), late = retestList();
+    let h = '<div class="sheet-top"><div><div class="eyebrow">Diagnostic</div><h2>Priorités et critères</h2></div><button class="x" id="sheetX" aria-label="Fermer">×</button></div>' +
+        '<p class="note" style="margin-top:-6px">Indications automatiques à partir de tes mesures. Ce n\'est pas un avis médical.</p>' +
+        '<div class="card"><h2>Priorités</h2>' + (it.length ? it.map(x => '<div class="dgi"><span class="dgd s' + x.sev + '"></span><div><div class="dgt">' + esc(x.t) + '</div><div class="dgl">' + esc(x.l) + '</div></div></div>').join('') : '<p class="note">Rien de prioritaire pour le moment.</p>') + '</div>';
+    if (inj) {
+        const L = critList(), man = [['pain', 'Aucune douleur aux ischios pendant les accélérations à environ 90 %'], ['ok', 'Avis favorable du kiné ou du médecin du sport']];
+        const auto = L.filter(c => c.st === 'ok').length, nman = man.filter(m => S.crit && S.crit[m[0]]).length, tot = L.length + man.length;
+        h += '<div class="card"><h2>Critères de reprise de la vitesse maximale</h2><p class="note">' + (auto + nman) + ' sur ' + tot + ' critères remplis. Les symétries à 90 % sont un repère courant en retour au sport ; la décision revient à ton kiné.</p>' +
+            L.map(c => '<div class="crit"><span class="ck ' + c.st + '">' + (c.st === 'ok' ? '✓' : c.st === 'no' ? '✗' : '?') + '</span><div>' + esc(c.t) + (c.note ? '<div class="dgl">' + esc(c.note) + '</div>' : '') + '</div></div>').join('') +
+            man.map(m => '<div class="crit"><label><input type="checkbox" data-crit="' + m[0] + '"' + (S.crit && S.crit[m[0]] ? ' checked' : '') + '><span>' + esc(m[1]) + '</span></label></div>').join('') + '</div>';
+    }
+    h += '<div class="card"><h2>À mesurer</h2>' + (late.length ? late.map(x => '<div class="crit"><span class="ck na">•</span><div>' + esc(x.name) + '<div class="dgl">' + (x.never ? 'jamais mesuré' : 'dernière mesure il y a ' + x.days + ' jours') + '</div></div></div>').join('') : '<p class="note">Tout est à jour.</p>') + '</div>';
+    openPanel(h);
+    document.querySelectorAll('#sheetPanel [data-crit]').forEach(c => c.addEventListener('change', () => { S.crit = S.crit || {}; S.crit[c.dataset.crit] = c.checked; saveS(); openDiag(); }));
+}
+/* =====================================================================
+   TEST DE FORME (CMJ du jour)
+   ===================================================================== */
+function readyBaseline(today) {
+    const rd = Object.keys(S.ready || {}).filter(d => d < today && daysAgo(d) <= 42).sort().slice(-3).map(d => S.ready[d]);
+    if (rd.length >= 2) return { v: rd.reduce((a, b) => a + b, 0) / rd.length, n: rd.length, src: 'tes derniers tests de forme' };
+    const cm = series('CMJ', true).filter(p => p.date < today).slice(-3).map(p => p.v);
+    if (cm.length >= 2) return { v: cm.reduce((a, b) => a + b, 0) / cm.length, n: cm.length, src: 'tes derniers CMJ (référence provisoire)' };
+    return null;
+}
+function readyVerdict(pct) {
+    if (pct >= 5) return ['good', 'Très bonne forme : tu peux viser une séance de qualité.'];
+    if (pct > -5) return ['ok', 'Forme normale : séance prévue.'];
+    if (pct > -10) return ['warn', 'Légère baisse : réduis le volume d\'environ un tiers et évite de forcer la vitesse maximale.'];
+    return ['bad', 'Baisse nette : séance légère ou repos, pas de sprint maximal aujourd\'hui.'];
+}
+function openReady() {
+    const today = todayStr(), cur = (S.ready || {})[today];
+    const hist = Object.keys(S.ready || {}).sort().slice(-8).reverse();
+    const base = readyBaseline(today);
+    let h = '<div class="sheet-top"><div><div class="eyebrow">Forme du jour</div><h2>Test de forme (CMJ)</h2></div><button class="x" id="sheetX" aria-label="Fermer">×</button></div>' +
+        '<p class="note" style="margin-top:-6px">Un CMJ après le même échauffement, avant la séance. La hauteur du jour est comparée à ta moyenne récente : une baisse nette signale de la fatigue neuromusculaire (revue de Claudino et al., 2017). Les seuils de 5 et 10 % sont des repères, à affiner avec tes propres variations.</p>' +
+        '<div class="card"><div class="input-group"><label for="rdV">Hauteur du CMJ aujourd\'hui (cm)</label><input type="text" inputmode="decimal" id="rdV" value="' + (cur != null ? String(cur).replace('.', ',') : '') + '"></div>' +
+        '<div class="result" id="rdOut"></div><div class="btnrow"><button class="btn" id="rdSave">Enregistrer</button></div></div>' +
+        (hist.length ? '<div class="card"><h2>Derniers tests</h2><table class="dtable">' + hist.map(d => '<tr><td>' + fDate(d, true) + '</td><td class="r"><b>' + nf(S.ready[d], 1) + '</b> cm</td></tr>').join('') + '</table></div>' : '');
+    openPanel(h);
+    const upd = () => {
+        const v = parseFloat(String(document.getElementById('rdV').value).replace(',', '.')), out = document.getElementById('rdOut');
+        if (!(v > 5 && v < 120)) { out.innerHTML = base ? '<p class="note">Référence : ' + nf(base.v, 1) + ' cm (moyenne de ' + base.n + ' mesures, ' + esc(base.src) + ').</p>' : '<p class="note">Pas encore de référence : enregistre quelques tests, ou ajoute des CMJ à ton suivi.</p>'; return; }
+        if (!base) { out.innerHTML = '<p>Pas encore de référence : enregistre ce test, il servira de point de départ.</p>'; return; }
+        const pct = (v - base.v) / base.v * 100, vd = readyVerdict(pct);
+        out.innerHTML = '<p><b>' + (pct > 0 ? '+' : '') + nf(pct, 1) + ' %</b> par rapport à ' + nf(base.v, 1) + ' cm (' + esc(base.src) + ')</p><p>' + esc(vd[1]) + '</p>';
+    };
+    document.getElementById('rdV').addEventListener('input', upd); upd();
+    document.getElementById('rdSave').addEventListener('click', () => {
+        const v = parseFloat(String(document.getElementById('rdV').value).replace(',', '.'));
+        if (!(v > 5 && v < 120)) { toast('Saisis une hauteur plausible (en cm)'); return; }
+        S.ready = S.ready || {}; S.ready[today] = round(v, 1); saveS(); toast('Test de forme enregistré'); openReady();
+    });
+}
+function loadHint(r, st) {            // prochain palier pour les lignes de charge
+    if (!/charge/.test(r.k) || r.u !== 'kg' || r.der || st.s.length < 1) return '';
+    const last = st.last.v, prev = st.prev ? st.prev.v : null;
+    const inc = Math.max(1, Math.round(last * 0.04 * 2) / 2), next = Math.round((last + inc) * 2) / 2;
+    let msg;
+    if (prev == null || last > prev) msg = prev == null ? 'Quand toutes les répétitions sont propres, vise <b>' + nf(next, 1) + ' kg</b> (+' + nf(inc, 1) + ').' : 'Tu viens de monter : consolide ' + nf(last, 1) + ' kg sur 1 à 2 séances, puis vise <b>' + nf(next, 1) + ' kg</b>.';
+    else if (last === prev) msg = 'Même charge deux fois de suite : tu peux viser <b>' + nf(next, 1) + ' kg</b> (+' + nf(inc, 1) + '). Si tu ne peux pas ajouter de poids : tempo 3-1-1, isométrie 20 à 30 s en bas, ou 4 répétitions plus explosives.';
+    else msg = 'Charge en baisse : reviens à ' + nf(prev, 1) + ' kg et vérifie la fatigue avant de remonter.';
+    return '<p class="hint">Prochain palier : ' + msg + '</p>';
+}
 function renderDash() {
     const el = document.getElementById('dashBody'), dates = allDates();
     if (!dates.length) {
@@ -1606,6 +1893,7 @@ function renderDash() {
         '<div class="perbar"><label for="perSel">Période</label><select id="perSel">' + opts.replace('value="' + curV + '"', 'value="' + curV + '" selected') + '</select>' +
         '<span class="pern">' + (range() ? inP.length + ' séance' + (inP.length > 1 ? 's' : '') : '') + '</span></div>' +
         (PERIOD.m === 'custom' ? '<div class="perbar"><label>Du</label><input type="date" id="perFrom" value="' + (range().from) + '"><label>au</label><input type="date" id="perTo" value="' + (range().to) + '"></div>' : '');
+    if (FILTER === 'all') html += diagCardHtml();
     const raceC = raceCardsHtml();
     const groups = GROUPS.map(g => ({ g: g, rows: allRows().filter(r => r.g === g.id && series(r.k).length) })).filter(x => x.rows.length || (x.g.id === 'sprint' && raceC));
     if (!groups.length) { el.innerHTML = html + '<div class="card empty"><p class="note" style="margin:0">Aucune mesure sur cette période.</p></div>'; return; }
@@ -1715,7 +2003,7 @@ function openSheet(k) {
         '<div class="sheet-top"><div><div class="eyebrow">' + esc(GROUPS.concat([]).find(g => g.id === r.g).label) + '</div><h2>' + esc(rName(r)) + (r.sub ? ' <span style="color:var(--mute);font-weight:600;font-size:1rem">· ' + esc(r.sub) + '</span>' : '') + '</h2></div><div class="sheetbtns"><button class="x pin" id="pinBtn" aria-label="Épingler">☆</button><button class="x" id="sheetX" aria-label="Fermer">×</button></div></div>' +
         (range() ? '<p class="note" style="margin:-4px 0 10px">Période : ' + esc(rangeLabel()) + '</p>' : '') + '<div class="stats"><div class="stat"><b>' + nf(st.last.v, r.d) + '</b><span>DERNIER (' + esc(r.u || '—') + ')</span></div><div class="stat"><b>' + nf(st.best, r.d) + '</b><span>MEILLEUR</span></div><div class="stat"><b>' + nf(st.first.v, r.d) + '</b><span>DÉBUT</span></div>' +
         '<div class="stat"><b class="chip ' + cls + '" style="font-size:1rem;white-space:nowrap">' + (st.pct == null ? '-' : (st.pct > 0 ? '+' : '') + nf(st.pct, 1) + ' %') + '</b><span>ÉVOLUTION</span></div></div>' +
-        '<div class="card" style="padding:10px 8px 6px"><div class="readout" id="readout">Touche un point pour voir le détail.</div><div class="chart">' + ev.svg + '</div></div>' +
+        loadHint(r, st) + '<div class="card" style="padding:10px 8px 6px"><div class="readout" id="readout">Touche un point pour voir le détail.</div><div class="chart">' + ev.svg + '</div></div>' +
         '<div class="card"><h2>Toutes les mesures</h2><table class="dtable">' + rows + '</table>' + (r.der ? '<p class="note" style="margin:8px 0 0">Valeur calculée automatiquement.</p>' : '') + '</div>';
     const sh = document.getElementById('sheet'); sh.classList.add('open'); sh.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
     sh.dataset.k = k;
@@ -1989,7 +2277,7 @@ function extractRaces(cells) {
 }
 function applyImport(replace) {
     const r = PENDING; if (!r) return;
-    if (replace) S = { v: {}, phase: {}, rec: {}, custom: [], races: S.races || [], pins: S.pins || null };
+    if (replace) S = { v: {}, phase: {}, rec: {}, custom: [], races: S.races || [], pins: S.pins || null, ready: S.ready || {}, crit: S.crit || {} };
     r.custom.forEach(c => { if (!S.custom.some(x => x.k === c.k)) S.custom.push(c); });
     Object.keys(r.v).forEach(k => { if (!S.v[k]) S.v[k] = {}; Object.assign(S.v[k], r.v[k]); });
     Object.assign(S.phase, r.phase); Object.assign(S.rec, r.rec);
@@ -2099,7 +2387,7 @@ function importBackup(file) {
             if (!d || d.app !== 'perf-tests') throw new Error('format');
             if (d.version === 2 && d.suivi) {
                 if (!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')) return;
-                S = { v: d.suivi.v || {}, phase: d.suivi.phase || {}, rec: d.suivi.rec || {}, custom: d.suivi.custom || [], races: d.suivi.races || [], pins: d.suivi.pins || null };
+                S = { v: d.suivi.v || {}, phase: d.suivi.phase || {}, rec: d.suivi.rec || {}, custom: d.suivi.custom || [], races: d.suivi.races || [], pins: d.suivi.pins || null, ready: d.suivi.ready || {}, crit: d.suivi.crit || {} };
                 if (d.profile) { lsSet('perf_profile', d.profile); loadProfile(); }
             } else if (Array.isArray(d.history)) migrateHistoryEntries(d.history);
             else throw new Error('format');
@@ -2130,6 +2418,8 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     const bind = (ids, fn) => ids.forEach(id => document.getElementById(id).addEventListener('input', fn));
     document.addEventListener('click', ev => {
         const g = ev.target.closest && ev.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
+        if (ev.target.closest && ev.target.closest('[data-diag]')) { openDiag(); return; }
+        if (ev.target.closest && ev.target.closest('[data-ready]')) { openReady(); return; }
         const rc = ev.target.closest && ev.target.closest('.mcard[data-race]'); if (rc) { openRaceSheet(rc.dataset.race); return; }
         const m = ev.target.closest && ev.target.closest('.mcard[data-k], .mhalf[data-k]'); if (m) { openSheet(m.dataset.k); return; }
         const f = ev.target.closest && ev.target.closest('#chips [data-f], .seeall[data-f]'); if (f) { FILTER = f.dataset.f; renderDash(); return; }
@@ -2194,7 +2484,7 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
     document.getElementById('cBody').addEventListener('click', e => { const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]'); if (dl) deleteRace(dl.dataset.del); else if (ed) editRace(ed.dataset.edit); });
     document.getElementById('wipe').addEventListener('click', () => {
         if (!confirm('Effacer définitivement toutes les données du tableau de bord ?')) return;
-        S = { v: {}, phase: {}, rec: {}, custom: [], races: [], pins: null }; saveS(); buildForm(); renderCourse(); renderPhases(false); PERIOD = { m: 'all' }; toast('Données effacées');
+        S = { v: {}, phase: {}, rec: {}, custom: [], races: [], pins: null, ready: {}, crit: {} }; saveS(); buildForm(); renderCourse(); renderPhases(false); PERIOD = { m: 'all' }; toast('Données effacées');
     });
     /* mesurer : sprint F-V et saut */
     bind(['fvTemp', 'fvPress'].concat(Array.from({ length: 8 }, (_, i) => ['fvD' + (i + 1), 'fvT' + (i + 1)]).flat()), calculFV);
@@ -2228,6 +2518,7 @@ if (typeof document !== 'undefined' && document.getElementById('s-dash')) {
         vidRecount(); vidRenderMarks(); videoCompute();
     });
     ['vidFileFps', 'vidCapFps'].forEach(id => document.getElementById(id).addEventListener('input', () => { vidRecount(); vidRenderMarks(); videoCompute(); }));
+    ['vidFoot', 'vidSpeed'].forEach(id => document.getElementById(id).addEventListener('input', videoCompute));
     document.getElementById('vidDists').addEventListener('input', () => { VID.marks = new Array(10).fill(null); vidRenderMarks(); videoCompute(); });
     document.getElementById('vidSlider').addEventListener('input', ev => vidSeek(parseInt(ev.target.value, 10)));
     document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
